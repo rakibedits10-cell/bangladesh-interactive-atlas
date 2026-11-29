@@ -21,6 +21,7 @@ import { RIVER_DETAILS } from '../data/bdRiverDetails';
 import { getUpazilaDetail } from '../data/bdUpazilaDetails';
 import { formatNum, toBnDigits } from '../utils/format';
 import type {
+  GeoCityCorporation,
   GeoDistrict,
   GeoDivision,
   GeoRiver,
@@ -32,6 +33,7 @@ import type {
 interface DistrictDetailPanelProps {
   districts: GeoDistrict[];
   upazilas: GeoUpazila[];
+  cityCorporations?: GeoCityCorporation[];
   divisions: GeoDivision[];
   rivers: GeoRiver[];
   selectedDistrictId: string | null;
@@ -52,6 +54,7 @@ interface DistrictDetailPanelProps {
 export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
   districts,
   upazilas,
+  cityCorporations = [],
   divisions,
   rivers,
   selectedDistrictId,
@@ -830,8 +833,8 @@ export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
 
             <h2 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white mt-1.5 tracking-tight">
               {lang === 'bn'
-                ? `${selectedUpazila.bnName} ${upazilaDetail.isUrbanThana ? '(থানা)' : 'উপজেলা'}`
-                : `${selectedUpazila.name} ${upazilaDetail.isUrbanThana ? 'Thana' : 'Upazila'}`}
+                ? `${selectedUpazila.bnName} উপজেলা`
+                : `${selectedUpazila.name} Upazila`}
             </h2>
             <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
               {lang === 'bn' ? selectedUpazila.name : selectedUpazila.bnName}
@@ -898,6 +901,27 @@ export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
                     : `Close-up map of ${selectedUpazila.name} and bordering upazilas`
                 }
               >
+                {cityCorporations
+                  .filter(
+                    (cc) =>
+                      Math.abs(cc.cx - selectedUpazila.cx) <= baseLocalBox.w * 1.4
+                  )
+                  .map((cc) => (
+                    <path
+                      key={`local-cc-${cc.id}`}
+                      d={cc.path}
+                      fill={isDark ? '#141D2E' : '#E2E8F0'}
+                      stroke={isDark ? '#334155' : '#CBD5E1'}
+                      strokeWidth={(0.6 * localScale) / Math.sqrt(localZoom)}
+                      strokeLinejoin="round"
+                      opacity={0.55}
+                      className="cursor-pointer hover:opacity-80"
+                      onClick={() => {
+                        if (localDragRef.current?.moved || localTouchRef.current.moved) return;
+                        onSelectDistrict(cc.districtId);
+                      }}
+                    />
+                  ))}
                 {upazilas.map((u) => {
                   const isSel = u.id === selectedUpazila.id;
                   const isNbr = uNeighborSet.has(u.id);
@@ -1430,6 +1454,22 @@ export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
                 );
               })}
 
+              {/* City Corporation boundary inside Selected District */}
+              {cityCorporations
+                .filter((cc) => cc.districtId === selectedDistrict.id)
+                .map((cc) => (
+                  <path
+                    key={`local-dist-cc-${cc.id}`}
+                    d={cc.path}
+                    fill="transparent"
+                    stroke={isDark ? '#A7F3D0' : '#ECFDF5'}
+                    strokeWidth={(0.65 * localScale) / Math.sqrt(localZoom)}
+                    strokeOpacity={0.6}
+                    strokeLinejoin="round"
+                    className="pointer-events-none"
+                  />
+                ))}
+
               {/* Interactive Upazilas inside Selected District */}
               {districtUpazilas.map((u) => {
                 const isHoveredU = u.id === hoveredLocalUpazilaId;
@@ -1533,7 +1573,7 @@ export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
           </div>
           <div className="flex flex-col justify-between">
             <div className="text-xs text-slate-500 dark:text-slate-400">
-              {lang === 'bn' ? 'উপজেলা / থানা' : 'Upazilas'}
+              {lang === 'bn' ? 'উপজেলা' : 'Upazilas'}
             </div>
             <div className="font-mono-tabular text-sm font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
               {formatNum(districtUpazilas.length, lang)}
@@ -1608,12 +1648,12 @@ export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
           </div>
         )}
 
-        {/* Upazilas / Thanas inside Selected District — Clean Minimalist Grid */}
+        {/* Upazilas inside Selected District — Clean Minimalist Grid */}
         <div className="pt-4 border-t border-slate-200 dark:border-slate-800">
           <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-2.5">
             {lang === 'bn'
-              ? `উপজেলা ও থানা (${formatNum(districtUpazilas.length, lang)})`
-              : `Upazilas & Thanas (${districtUpazilas.length})`}
+              ? `উপজেলাসমূহ (${formatNum(districtUpazilas.length, lang)})`
+              : `Upazilas (${districtUpazilas.length})`}
           </h3>
           <div className="grid grid-cols-2 gap-1.5 max-h-52 overflow-y-auto pr-1">
             {districtUpazilas.map((u) => (
@@ -2249,8 +2289,8 @@ export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
                 <div className="flex items-center justify-between gap-2 mb-2.5">
                   <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                     {lang === 'bn'
-                      ? `অধীনস্থ উপজেলা ও থানাসমূহ (${formatNum(divisionUpazilas.length, lang)})`
-                      : `Upazilas & Thanas (${divisionUpazilas.length})`}
+                      ? `অধীনস্থ উপজেলাসমূহ (${formatNum(divisionUpazilas.length, lang)})`
+                      : `Upazilas (${divisionUpazilas.length})`}
                   </h3>
                   {uq && (
                     <span className="text-[11px] font-mono-tabular text-slate-500 dark:text-slate-400">

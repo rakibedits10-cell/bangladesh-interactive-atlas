@@ -9,6 +9,7 @@ import {
 import { RIVER_DETAILS } from '../data/bdRiverDetails';
 import { formatNum } from '../utils/format';
 import type {
+  GeoCityCorporation,
   GeoDistrict,
   GeoDivision,
   GeoRiver,
@@ -20,6 +21,7 @@ import type {
 interface BangladeshMapCanvasProps {
   districts: GeoDistrict[];
   upazilas: GeoUpazila[];
+  cityCorporations?: GeoCityCorporation[];
   divisions: GeoDivision[];
   rivers: GeoRiver[];
   selectedDistrictId: string | null;
@@ -64,6 +66,12 @@ type BBox2D = [number, number, number, number];
 const boxesOverlap = (a: BBox2D, b: BBox2D): boolean =>
   a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
 
+const boxGapDist = (a: BBox2D, b: BBox2D): number => {
+  const dx = Math.max(0, b[0] - a[2], a[0] - b[2]);
+  const dy = Math.max(0, b[1] - a[3], a[1] - b[3]);
+  return Math.hypot(dx, dy);
+};
+
 type Pt2D = [number, number];
 
 function parseSvgRings(rawPath: string): { str: string[]; pts: Pt2D[] }[] {
@@ -85,37 +93,6 @@ function parseSvgRings(rawPath: string): { str: string[]; pts: Pt2D[] }[] {
   return rings;
 }
 
-function calcRingArea(pts: Pt2D[]): number {
-  let a = 0;
-  for (let i = 0; i < pts.length; i++) {
-    const [x1, y1] = pts[i];
-    const [x2, y2] = pts[(i + 1) % pts.length];
-    a += x1 * y2 - x2 * y1;
-  }
-  return Math.abs(a) / 2;
-}
-
-function calcRingPerim(pts: Pt2D[]): number {
-  let p = 0;
-  for (let i = 0; i < pts.length; i++) {
-    const [x1, y1] = pts[i];
-    const [x2, y2] = pts[(i + 1) % pts.length];
-    p += Math.hypot(x2 - x1, y2 - y1);
-  }
-  return p;
-}
-
-function distToSegmentSq(px: number, py: number, a: Pt2D, b: Pt2D): number {
-  const dx = b[0] - a[0];
-  const dy = b[1] - a[1];
-  const l2 = dx * dx + dy * dy;
-  if (l2 === 0) return (px - a[0]) ** 2 + (py - a[1]) ** 2;
-  const t = Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / l2));
-  const cx = a[0] + t * dx;
-  const cy = a[1] + t * dy;
-  return (px - cx) ** 2 + (py - cy) ** 2;
-}
-
 function isPointInPathRings(px: number, py: number, rings: { pts: Pt2D[] }[]): boolean {
   let inside = false;
   for (const r of rings) {
@@ -132,319 +109,10 @@ function isPointInPathRings(px: number, py: number, rings: { pts: Pt2D[] }[]): b
   return inside;
 }
 
-function snipUnsharedPinchedCreeks(
-  str: string[],
-  pts: Pt2D[],
-  sharedVerts?: Set<string>
-): string[] {
-  const n = str.length;
-  if (n < 10) return str;
-  const keep = new Uint8Array(n);
-  keep.fill(1);
-  for (let i = 0; i < n; i++) {
-    if (!keep[i]) continue;
-    for (let dIdx = 2; dIdx <= 14 && dIdx < n - 4; dIdx++) {
-      const j = (i + dIdx) % n;
-      const d = Math.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1]);
-      if (d < 0.52) {
-        const subPts: Pt2D[] = [];
-        let allUnshared = true;
-        for (let k = 0; k <= dIdx; k++) {
-          const idx = (i + k) % n;
-          subPts.push(pts[idx]);
-          if (k > 0 && k < dIdx && sharedVerts?.has(str[idx])) {
-            allUnshared = false;
-            break;
-          }
-        }
-        if (allUnshared && calcRingArea(subPts) < 2.6) {
-          for (let k = 1; k < dIdx; k++) {
-            keep[(i + k) % n] = 0;
-          }
-          if (j > i) i = j - 1;
-          break;
-        }
-      }
-    }
-  }
-  const out: string[] = [];
-  for (let i = 0; i < n; i++) {
-    if (keep[i]) out.push(str[i]);
-  }
-  return out.length >= 3 ? out : str;
-}
-
-function cleanCoastPath(rawPath: string, sharedVerts?: Set<string>): string {
-  const rings = parseSvgRings(rawPath);
-  if (rings.length === 0) return rawPath;
-  const areas = rings.map((r) => calcRingArea(r.pts));
-  const maxArea = Math.max(...areas, 0);
-  const kept: string[] = [];
-  for (let i = 0; i < rings.length; i++) {
-    const area = areas[i];
-    const perim = calcRingPerim(rings[i].pts);
-    const avgWidth = perim > 0 ? (2 * area) / perim : 0;
-    if (
-      rings.length > 1 &&
-      area < maxArea &&
-      (area < 1.8 || (area < 10 && avgWidth < 0.52))
-    ) {
-      continue;
-    }
-    const r = rings[i];
-    const closedDup = r.str[0] === r.str[r.str.length - 1];
-    const baseStr = closedDup ? r.str.slice(0, -1) : r.str;
-    const basePts = closedDup ? r.pts.slice(0, -1) : r.pts;
-    if (baseStr.length >= 3) {
-      const cleanedStr = snipUnsharedPinchedCreeks(baseStr, basePts, sharedVerts);
-      if (cleanedStr.length >= 3) {
-        kept.push(`M${cleanedStr.join('L')}Z`);
-      }
-    }
-  }
-  return kept.length > 0 ? kept.join(' ') : rawPath;
-}
-
-// Stitch exterior edges from child Upazila polygons (cancelling shared internal edges)
-// and prune internal simplification slivers / uncancelled urban-thana seams against refPath.
-function stitchBoundaryPaths(paths: string[], refPath?: string): string {
-  const edgeCounts = new Map<string, number>();
-  const edgeCoords = new Map<string, [string, string]>();
-
-  for (const rawPath of paths) {
-    for (const r of parseSvgRings(rawPath)) {
-      const ringCount = r.str[0] === r.str[r.str.length - 1] ? r.str.length - 1 : r.str.length;
-      for (let i = 0; i < ringCount; i++) {
-        const a = r.str[i];
-        const b = r.str[(i + 1) % r.str.length];
-        if (!a || !b || a === b) continue;
-        const key = a < b ? `${a}|${b}` : `${b}|${a}`;
-        edgeCounts.set(key, (edgeCounts.get(key) || 0) + 1);
-        if (!edgeCoords.has(key)) {
-          edgeCoords.set(key, [a, b]);
-        }
-      }
-    }
-  }
-
-  let refSegs: [Pt2D, Pt2D][] | null = null;
-  if (refPath) {
-    refSegs = [];
-    for (const r of parseSvgRings(refPath)) {
-      const rc = r.str[0] === r.str[r.str.length - 1] ? r.pts.length - 1 : r.pts.length;
-      for (let i = 0; i < rc; i++) {
-        refSegs.push([r.pts[i], r.pts[(i + 1) % r.pts.length]]);
-      }
-    }
-  }
-
-  const rawEdges: [string, string][] = [];
-  for (const [key, count] of edgeCounts.entries()) {
-    if (count === 1) {
-      const pair = edgeCoords.get(key);
-      if (pair) rawEdges.push(pair);
-    }
-  }
-  if (rawEdges.length === 0) return '';
-
-  // Build adjacency to classify connected components before chaining
-  const rawAdj = new Map<string, number[]>();
-  for (let i = 0; i < rawEdges.length; i++) {
-    const [a, b] = rawEdges[i];
-    const listA = rawAdj.get(a);
-    if (listA) listA.push(i);
-    else rawAdj.set(a, [i]);
-    const listB = rawAdj.get(b);
-    if (listB) listB.push(i);
-    else rawAdj.set(b, [i]);
-  }
-
-  const minDistToRef = (px: number, py: number): number => {
-    if (!refSegs || refSegs.length === 0) return 0;
-    let minD2 = Infinity;
-    for (let i = 0; i < refSegs.length; i++) {
-      const d2 = distToSegmentSq(px, py, refSegs[i][0], refSegs[i][1]);
-      if (d2 < minD2) minD2 = d2;
-    }
-    return Math.sqrt(minD2);
-  };
-
-  // Prune tiny internal closed sliver loops & internal open T-junction seams
-  const visitedComp = new Uint8Array(rawEdges.length);
-  const boundaryEdges: [string, string][] = [];
-
-  for (let i = 0; i < rawEdges.length; i++) {
-    if (visitedComp[i]) continue;
-    visitedComp[i] = 1;
-    const compEdgeIds: number[] = [];
-    const verts = new Set<string>();
-    const queue = [i];
-
-    while (queue.length > 0) {
-      const cur = queue.pop()!;
-      compEdgeIds.push(cur);
-      const [a, b] = rawEdges[cur];
-      verts.add(a);
-      verts.add(b);
-      for (const n of rawAdj.get(a) || []) {
-        if (!visitedComp[n]) {
-          visitedComp[n] = 1;
-          queue.push(n);
-        }
-      }
-      for (const n of rawAdj.get(b) || []) {
-        if (!visitedComp[n]) {
-          visitedComp[n] = 1;
-          queue.push(n);
-        }
-      }
-    }
-
-    let isPureClosed = true;
-    for (const v of verts) {
-      if ((rawAdj.get(v) || []).length !== 2) {
-        isPureClosed = false;
-        break;
-      }
-    }
-
-    if (isPureClosed) {
-      // Trace closed loop to measure its exact polygon area & proximity to refPath
-      const loopPts: Pt2D[] = [];
-      let curr = rawEdges[compEdgeIds[0]][0];
-      let curEdge = compEdgeIds[0];
-      for (let s = 0; s < compEdgeIds.length; s++) {
-        const [x, y] = curr.split(',').map(Number);
-        loopPts.push([x || 0, y || 0]);
-        const [ea, eb] = rawEdges[curEdge];
-        const nextV = ea === curr ? eb : ea;
-        const nextEdge = (rawAdj.get(nextV) || []).find((eid) => eid !== curEdge);
-        if (nextEdge === undefined) break;
-        curr = nextV;
-        curEdge = nextEdge;
-      }
-      const area = calcRingArea(loopPts);
-      const perim = calcRingPerim(loopPts);
-      const avgWidth = perim > 0 ? (2 * area) / perim : 0;
-      if (area < 10 || (area < 28 && avgWidth < 0.85)) continue;
-
-      if (refSegs && refSegs.length > 0 && loopPts.length > 0) {
-        let sumD = 0;
-        for (const [px, py] of loopPts) {
-          sumD += minDistToRef(px, py);
-        }
-        if (sumD / loopPts.length > 3.5) continue;
-      }
-
-      for (const eid of compEdgeIds) {
-        boundaryEdges.push(rawEdges[eid]);
-      }
-    } else {
-      // Open / tangled seams (e.g. urban thanas): keep only outer perimeter segments near refPath
-      for (const eid of compEdgeIds) {
-        const [a, b] = rawEdges[eid];
-        if (refSegs && refSegs.length > 0) {
-          const [ax, ay] = a.split(',').map(Number);
-          const [bx, by] = b.split(',').map(Number);
-          if (minDistToRef((ax + bx) / 2, (ay + by) / 2) > 2.5) continue;
-        }
-        boundaryEdges.push([a, b]);
-      }
-    }
-  }
-
-  if (boundaryEdges.length === 0) return '';
-
-  const adj = new Map<string, number[]>();
-  for (let i = 0; i < boundaryEdges.length; i++) {
-    const [a, b] = boundaryEdges[i];
-    const listA = adj.get(a);
-    if (listA) listA.push(i);
-    else adj.set(a, [i]);
-    const listB = adj.get(b);
-    if (listB) listB.push(i);
-    else adj.set(b, [i]);
-  }
-
-  const used = new Uint8Array(boundaryEdges.length);
-  const svgParts: string[] = [];
-
-  for (let i = 0; i < boundaryEdges.length; i++) {
-    if (used[i]) continue;
-    used[i] = 1;
-    const [a, b] = boundaryEdges[i];
-    const chain: string[] = [a, b];
-
-    // Extend forward from chain end
-    let curr = b;
-    while (true) {
-      const neighbors = adj.get(curr);
-      if (!neighbors) break;
-      let nextIdx = -1;
-      for (const idx of neighbors) {
-        if (!used[idx]) {
-          nextIdx = idx;
-          break;
-        }
-      }
-      if (nextIdx === -1) break;
-      used[nextIdx] = 1;
-      const [ea, eb] = boundaryEdges[nextIdx];
-      curr = ea === curr ? eb : ea;
-      chain.push(curr);
-      if (curr === chain[0]) break;
-    }
-
-    // Extend backward from chain start if open
-    if (chain[0] !== chain[chain.length - 1]) {
-      const prefix: string[] = [];
-      let head = chain[0];
-      while (true) {
-        const neighbors = adj.get(head);
-        if (!neighbors) break;
-        let prevIdx = -1;
-        for (const idx of neighbors) {
-          if (!used[idx]) {
-            prevIdx = idx;
-            break;
-          }
-        }
-        if (prevIdx === -1) break;
-        used[prevIdx] = 1;
-        const [ea, eb] = boundaryEdges[prevIdx];
-        head = ea === head ? eb : ea;
-        prefix.push(head);
-        if (head === chain[chain.length - 1]) break;
-      }
-      if (prefix.length > 0) {
-        prefix.reverse();
-        chain.unshift(...prefix);
-      }
-    }
-
-    if (chain.length >= 2) {
-      const isClosed = chain[0] === chain[chain.length - 1];
-      const ptsSlice = isClosed ? chain.slice(0, -1) : chain;
-      // Drop tiny stray open dashes (< 4.5 SVG units)
-      if (!isClosed && ptsSlice.length <= 5) {
-        let len = 0;
-        for (let k = 1; k < ptsSlice.length; k++) {
-          const [x1, y1] = ptsSlice[k - 1].split(',').map(Number);
-          const [x2, y2] = ptsSlice[k].split(',').map(Number);
-          len += Math.hypot(x2 - x1, y2 - y1);
-        }
-        if (len < 4.5) continue;
-      }
-      svgParts.push(`M${ptsSlice.join('L')}${isClosed ? 'Z' : ''}`);
-    }
-  }
-
-  return svgParts.join(' ');
-}
-
 export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
   districts,
   upazilas,
+  cityCorporations = [],
   divisions,
   rivers,
   selectedDistrictId,
@@ -476,6 +144,7 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
   const [hoveredDivisionId, setHoveredDivisionId] = useState<string | null>(null);
   const [hoveredDistrictId, setHoveredDistrictId] = useState<string | null>(null);
   const [hoveredUpazilaId, setHoveredUpazilaId] = useState<string | null>(null);
+  const [hoveredCityCorpId, setHoveredCityCorpId] = useState<string | null>(null);
   const [tooltipPos, setTooltipPos] = useState<{ x: number; y: number } | null>(null);
 
   const [camera, setCamera] = useState<CameraState>({ zoom: 1, vx: 0, vy: 0 });
@@ -786,113 +455,6 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
     return map;
   }, [upazilas]);
 
-  // Exact District & Division outer borders derived directly from child Upazila polygons
-  // so zoomed Upazila view never shows misaligned double ghost lines, with coastal sliver cleanup.
-  const cleanedUpazilaPathMap = useMemo(() => {
-    const vCounts = new Map<string, number>();
-    for (const u of upazilas) {
-      const seen = new Set<string>();
-      for (const r of parseSvgRings(u.path)) {
-        for (const s of r.str) seen.add(s);
-      }
-      for (const s of seen) {
-        vCounts.set(s, (vCounts.get(s) || 0) + 1);
-      }
-    }
-    const sharedVerts = new Set<string>();
-    for (const [s, count] of vCounts.entries()) {
-      if (count > 1) sharedVerts.add(s);
-    }
-    const out = new Map<string, string>();
-    for (const u of upazilas) {
-      out.set(u.id, cleanCoastPath(u.path, sharedVerts));
-    }
-    return out;
-  }, [upazilas]);
-
-  const cleanedDistrictPathMap = useMemo(() => {
-    const vCounts = new Map<string, number>();
-    for (const d of districts) {
-      const seen = new Set<string>();
-      for (const r of parseSvgRings(d.path)) {
-        for (const s of r.str) seen.add(s);
-      }
-      for (const s of seen) {
-        vCounts.set(s, (vCounts.get(s) || 0) + 1);
-      }
-    }
-    const sharedVerts = new Set<string>();
-    for (const [s, count] of vCounts.entries()) {
-      if (count > 1) sharedVerts.add(s);
-    }
-    const out = new Map<string, string>();
-    for (const d of districts) {
-      out.set(d.id, cleanCoastPath(d.path, sharedVerts));
-    }
-    return out;
-  }, [districts]);
-
-  const cleanedDivisionPathMap = useMemo(() => {
-    const vCounts = new Map<string, number>();
-    for (const div of divisions) {
-      const seen = new Set<string>();
-      for (const r of parseSvgRings(div.path)) {
-        for (const s of r.str) seen.add(s);
-      }
-      for (const s of seen) {
-        vCounts.set(s, (vCounts.get(s) || 0) + 1);
-      }
-    }
-    const sharedVerts = new Set<string>();
-    for (const [s, count] of vCounts.entries()) {
-      if (count > 1) sharedVerts.add(s);
-    }
-    const out = new Map<string, string>();
-    for (const div of divisions) {
-      out.set(div.id, cleanCoastPath(div.path, sharedVerts));
-    }
-    return out;
-  }, [divisions]);
-
-  const exactDistrictBorderPaths = useMemo(() => {
-    const byDist = new Map<string, string[]>();
-    for (const u of upazilas) {
-      const cleanP = cleanedUpazilaPathMap.get(u.id) || u.path;
-      const list = byDist.get(u.districtId);
-      if (list) list.push(cleanP);
-      else byDist.set(u.districtId, [cleanP]);
-    }
-    const out = new Map<string, string>();
-    for (const [distId, paths] of byDist.entries()) {
-      const refPath = districtMap.get(distId)?.path;
-      const stitched = stitchBoundaryPaths(paths, refPath);
-      if (stitched) out.set(distId, stitched);
-    }
-    return out;
-  }, [upazilas, cleanedUpazilaPathMap, districtMap]);
-
-  const divisionMap = useMemo(
-    () => new Map(divisions.map((div) => [div.id, div])),
-    [divisions]
-  );
-
-  const exactDivisionBorderPaths = useMemo(() => {
-    const byDiv = new Map<string, string[]>();
-    for (const u of upazilas) {
-      const cleanP = cleanedUpazilaPathMap.get(u.id) || u.path;
-      const list = byDiv.get(u.divisionId);
-      if (list) list.push(cleanP);
-      else byDiv.set(u.divisionId, [cleanP]);
-    }
-    const out = new Map<string, string>();
-    for (const [divId, paths] of byDiv.entries()) {
-      const refPath = divisionMap.get(divId)?.path;
-      const stitched = stitchBoundaryPaths(paths, refPath);
-      if (stitched) out.set(divId, stitched);
-    }
-    return out;
-  }, [upazilas, cleanedUpazilaPathMap, divisionMap]);
-
   const selectedDistrict = useMemo(
     () => (selectedDistrictId ? districtMap.get(selectedDistrictId) || null : null),
     [districtMap, selectedDistrictId]
@@ -1052,6 +614,11 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
     [upazilas, hoveredUpazilaId]
   );
 
+  const hoveredCityCorp = useMemo(
+    () => (hoveredCityCorpId ? cityCorporations.find((c) => c.id === hoveredCityCorpId) || null : null),
+    [cityCorporations, hoveredCityCorpId]
+  );
+
   // Quantized zoom for label placement so panning never flickers labels
   const labelZoom = useMemo(
     () => Math.max(1, Math.round(zoom * 4) / 4),
@@ -1116,7 +683,7 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
   ]);
 
   // Cartographic collision-free labels for Upazilas Tier:
-  // Upazila labels reserve boxes FIRST, then theme-matched District names fit strictly inside empty polygon pockets with zero overlap.
+  // Upazila & City Corp labels reserve boxes FIRST, then distinct emerald District names fit strictly inside empty polygon pockets with maximum clearance.
   const visibleUpazilaLabels = useMemo(() => {
     if (effectiveLayer !== 'upazilas') {
       return {
@@ -1124,6 +691,14 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
           u: GeoUpazila;
           isSelected: boolean;
           isNeighbor: boolean;
+          isHovered: boolean;
+          fontSize: number;
+          text: string;
+          x: number;
+          y: number;
+        }[],
+        cityCorpLabels: [] as {
+          cc: GeoCityCorporation;
           isHovered: boolean;
           fontSize: number;
           text: string;
@@ -1288,7 +863,66 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
       }
     }
 
-    // Place Distinct District Labels ONLY inside actual District polygon pockets without overlapping ANY Upazila label
+    // Reserve City Corporation label boxes BEFORE placing District labels
+    const cityCorpLabels: {
+      cc: GeoCityCorporation;
+      isHovered: boolean;
+      fontSize: number;
+      text: string;
+      x: number;
+      y: number;
+    }[] = [];
+
+    for (const cc of cityCorporations) {
+      const parentDist = districtMap.get(cc.districtId);
+      if (hasFilterActive && !selectedUpazilaId && parentDist && !doesDistrictMatchFilter(parentDist)) {
+        continue;
+      }
+      const isHov = cc.id === hoveredCityCorpId;
+      const polyW = cc.bbox[2] - cc.bbox[0];
+      const polyH = cc.bbox[3] - cc.bbox[1];
+      const text =
+        lang === 'bn'
+          ? labelZoom >= 6
+            ? cc.bnName
+            : cc.bnName.replace(' সিটি কর্পোরেশন', ' সিটি')
+          : labelZoom >= 6
+          ? cc.name
+          : cc.name.replace(' City Corporation', ' City');
+      let fontSize = (isHov ? 9.4 : 7.8) * upazilaZoomScale;
+      const targetMaxW = Math.max(polyW * 1.15, fontSize * 2.4);
+      const estW = text.length * fontSize * 0.48;
+      if (!isHov && estW > targetMaxW) {
+        fontSize = Math.max(fontSize * 0.56, fontSize * (targetMaxW / estW));
+      }
+      const w = text.length * fontSize * 0.5 + fontSize * 0.45;
+      const h = fontSize * 1.3;
+      const padX = fontSize * 0.16;
+      const padY = fontSize * 0.12;
+      if (!isHov && labelZoom < 4.5 && (polyW < fontSize * 1.15 || polyH < fontSize * 0.6)) {
+        continue;
+      }
+      const box: BBox2D = [
+        cc.cx - w / 2 - padX,
+        cc.cy - h / 2 - padY,
+        cc.cx + w / 2 + padX,
+        cc.cy + h / 2 + padY,
+      ];
+      if (isHov || !occupied.some((b) => boxesOverlap(b, box))) {
+        occupied.push(box);
+        cityCorpLabels.push({
+          cc,
+          isHovered: isHov,
+          fontSize,
+          text,
+          x: cc.cx,
+          y: cc.cy,
+        });
+      }
+    }
+
+    // Place Distinct Emerald District Labels strictly inside District polygon pockets,
+    // scoring candidates by maximum clearance from all Upazila & City Corp labels.
     const districtLabels: {
       d: GeoDistrict;
       isParentOfSelected: boolean;
@@ -1312,8 +946,8 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
 
         const fontSize = (isParentOfSelected ? 9.6 : 9.1) * distScale;
         const text = lang === 'bn' ? `${d.bnName} জেলা` : `${d.name} Dist.`;
-        const w = text.length * fontSize * 0.58 + fontSize * 0.85;
-        const h = fontSize * 1.45;
+        const w = text.length * fontSize * 0.58 + fontSize * 0.9;
+        const h = fontSize * 1.48;
         const area = (d.bbox[2] - d.bbox[0]) * (d.bbox[3] - d.bbox[1]);
         return { d, isParentOfSelected, fontSize, text, w, h, area };
       })
@@ -1324,28 +958,23 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
       const [bx1, by1, bx2, by2] = dc.d.bbox;
       const polyW = bx2 - bx1;
       const polyH = by2 - by1;
-      if (polyW < dc.w * 0.85 || polyH < dc.h * 1.25) continue;
+      if (polyW < dc.w * 0.72 || polyH < dc.h * 1.05) continue;
 
       const rings = districtRingsMap.get(dc.d.id) || [];
-      const pad = 2.4 / Math.pow(labelZoom, 0.56);
+      const childUpzs = upazilasByDistrictMap.get(dc.d.id) || [];
 
-      // Build candidate spots: radial offsets around district center + natural midpoints between member upazilas
+      // Candidate positions inside the district: centroid ring offsets + member upazila midpoints + 5x5 interior grid
       const spots: [number, number][] = [
-        [dc.d.cx, dc.d.cy - dc.h * 1.15],
-        [dc.d.cx, dc.d.cy + dc.h * 1.15],
+        [dc.d.cx, dc.d.cy],
+        [dc.d.cx, dc.d.cy - dc.h * 1.2],
+        [dc.d.cx, dc.d.cy + dc.h * 1.2],
         [dc.d.cx - dc.w * 0.35, dc.d.cy],
         [dc.d.cx + dc.w * 0.35, dc.d.cy],
-        [dc.d.cx, dc.d.cy - dc.h * 2.1],
-        [dc.d.cx, dc.d.cy + dc.h * 2.1],
-        [dc.d.cx - dc.w * 0.4, dc.d.cy - dc.h * 1.2],
-        [dc.d.cx + dc.w * 0.4, dc.d.cy - dc.h * 1.2],
-        [dc.d.cx - dc.w * 0.4, dc.d.cy + dc.h * 1.2],
-        [dc.d.cx + dc.w * 0.4, dc.d.cy + dc.h * 1.2],
-        [dc.d.cx, dc.d.cy],
+        [dc.d.cx, dc.d.cy - dc.h * 2.2],
+        [dc.d.cx, dc.d.cy + dc.h * 2.2],
       ];
 
-      const childUpzs = upazilasByDistrictMap.get(dc.d.id) || [];
-      const topChild = childUpzs.slice(0, 8);
+      const topChild = childUpzs.slice(0, 10);
       for (let i = 0; i < topChild.length; i++) {
         for (let j = i + 1; j < topChild.length; j++) {
           spots.push([
@@ -1355,60 +984,88 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
         }
       }
 
-      // Also sample interior bbox grid in case centroid offsets collide
-      for (const gx of [0.35, 0.5, 0.65]) {
-        for (const gy of [0.3, 0.5, 0.7]) {
+      for (const gx of [0.22, 0.36, 0.5, 0.64, 0.78]) {
+        for (const gy of [0.22, 0.36, 0.5, 0.64, 0.78]) {
           spots.push([bx1 + polyW * gx, by1 + polyH * gy]);
         }
       }
 
-      for (const [cx, cy] of spots) {
-        if (
-          cx - dc.w / 2 < bx1 + 1 ||
-          cx + dc.w / 2 > bx2 - 1 ||
-          cy - dc.h / 2 < by1 + 1 ||
-          cy + dc.h / 2 > by2 - 1
-        ) {
-          continue;
+      const tryFindBestSpot = (scaleMult: number) => {
+        const fs = dc.fontSize * scaleMult;
+        const w = dc.w * scaleMult;
+        const h = dc.h * scaleMult;
+        const pad = (2.6 * scaleMult) / Math.pow(labelZoom, 0.56);
+
+        let best: { x: number; y: number; box: BBox2D; score: number } | null = null;
+
+        for (const [cx, cy] of spots) {
+          if (
+            cx - w / 2 < bx1 + 0.8 ||
+            cx + w / 2 > bx2 - 0.8 ||
+            cy - h / 2 < by1 + 0.8 ||
+            cy + h / 2 > by2 - 0.8
+          ) {
+            continue;
+          }
+          if (
+            rings.length > 0 &&
+            (!isPointInPathRings(cx, cy, rings) ||
+              !isPointInPathRings(cx - w * 0.38, cy, rings) ||
+              !isPointInPathRings(cx + w * 0.38, cy, rings) ||
+              !isPointInPathRings(cx, cy - h * 0.32, rings) ||
+              !isPointInPathRings(cx, cy + h * 0.32, rings))
+          ) {
+            continue;
+          }
+
+          const checkBox: BBox2D = [
+            cx - w / 2 - pad,
+            cy - h / 2 - pad,
+            cx + w / 2 + pad,
+            cy + h / 2 + pad,
+          ];
+          if (occupied.some((b) => boxesOverlap(b, checkBox))) continue;
+
+          let minClearance = 40;
+          for (let i = 0; i < occupied.length; i++) {
+            const g = boxGapDist(occupied[i], checkBox);
+            if (g < minClearance) minClearance = g;
+          }
+          const distFromCenter = Math.hypot(cx - dc.d.cx, cy - dc.d.cy);
+          const score = minClearance * 4 - distFromCenter * 0.12;
+          if (!best || score > best.score) {
+            best = { x: cx, y: cy, box: checkBox, score };
+          }
         }
-        if (
-          rings.length > 0 &&
-          (!isPointInPathRings(cx, cy, rings) ||
-            !isPointInPathRings(cx - dc.w * 0.28, cy, rings) ||
-            !isPointInPathRings(cx + dc.w * 0.28, cy, rings))
-        ) {
-          continue;
-        }
-        const checkBox: BBox2D = [
-          cx - dc.w / 2 - pad,
-          cy - dc.h / 2 - pad,
-          cx + dc.w / 2 + pad,
-          cy + dc.h / 2 + pad,
-        ];
-        if (!occupied.some((b) => boxesOverlap(b, checkBox))) {
-          occupied.push(checkBox);
-          districtLabels.push({
-            d: dc.d,
-            isParentOfSelected: dc.isParentOfSelected,
-            fontSize: dc.fontSize,
-            text: dc.text,
-            x: cx,
-            y: cy,
-          });
-          break;
-        }
+        return best ? { ...best, fs } : null;
+      };
+
+      const chosen = tryFindBestSpot(1) || tryFindBestSpot(0.84);
+      if (chosen) {
+        occupied.push(chosen.box);
+        districtLabels.push({
+          d: dc.d,
+          isParentOfSelected: dc.isParentOfSelected,
+          fontSize: chosen.fs,
+          text: dc.text,
+          x: chosen.x,
+          y: chosen.y,
+        });
       }
     }
 
-    return { upazilaLabels, districtLabels };
+    return { upazilaLabels, cityCorpLabels, districtLabels };
   }, [
     effectiveLayer,
     upazilas,
+    cityCorporations,
     districts,
+    districtMap,
     districtRingsMap,
     upazilasByDistrictMap,
     selectedUpazilaId,
     hoveredUpazilaId,
+    hoveredCityCorpId,
     selectedDistrictId,
     selectedUpazila,
     upazilaNeighborSet,
@@ -1492,6 +1149,7 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
     setHoveredDivisionId(null);
     setHoveredDistrictId(null);
     setHoveredUpazilaId(null);
+    setHoveredCityCorpId(null);
     setTooltipPos(null);
 
     if (animRafRef.current) {
@@ -1895,6 +1553,7 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
           setHoveredDivisionId(null);
           setHoveredDistrictId(null);
           setHoveredUpazilaId(null);
+          setHoveredCityCorpId(null);
           setTooltipPos(null);
           dragStartRef.current = null;
           setIsDragging(false);
@@ -2134,7 +1793,7 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
                   return (
                     <path
                       key={`div-poly-${div.id}`}
-                      d={cleanedDivisionPathMap.get(div.id) || div.path}
+                      d={div.path}
                       fill={fill}
                       stroke={stroke}
                       strokeWidth={strokeWidth / Math.sqrt(zoom)}
@@ -2172,7 +1831,7 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
                     .map((d) => (
                       <path
                         key={`cq-sub-dist-${d.id}`}
-                        d={cleanedDistrictPathMap.get(d.id) || d.path}
+                        d={d.path}
                         fill={isDark ? '#059669' : '#34D399'}
                         fillOpacity={0.58}
                         stroke={isDark ? '#6EE7B7' : '#047857'}
@@ -2190,7 +1849,7 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
                     .map((u) => (
                       <path
                         key={`cq-sub-upz-${u.id}`}
-                        d={cleanedUpazilaPathMap.get(u.id) || u.path}
+                        d={u.path}
                         fill={isDark ? '#10B981' : '#6EE7B7'}
                         fillOpacity={0.62}
                         stroke={isDark ? '#34D399' : '#059669'}
@@ -2209,7 +1868,7 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
                     .map((d) => (
                       <path
                         key={`sel-div-d-${d.id}`}
-                        d={cleanedDistrictPathMap.get(d.id) || d.path}
+                        d={d.path}
                         fill="none"
                         stroke={isDark ? '#A7F3D0' : '#ECFDF5'}
                         strokeWidth={0.85 / Math.sqrt(zoom)}
@@ -2328,7 +1987,7 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
                   return (
                     <path
                       key={d.id}
-                      d={cleanedDistrictPathMap.get(d.id) || d.path}
+                      d={d.path}
                       fill={fill}
                       stroke={stroke}
                       strokeWidth={strokeWidth / Math.sqrt(zoom)}
@@ -2368,7 +2027,7 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
                     .map((u) => (
                       <path
                         key={`cq-dist-sub-u-${u.id}`}
-                        d={cleanedUpazilaPathMap.get(u.id) || u.path}
+                        d={u.path}
                         fill={isDark ? '#10B981' : '#6EE7B7'}
                         fillOpacity={0.62}
                         stroke={isDark ? '#34D399' : '#059669'}
@@ -2387,7 +2046,7 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
                     .map((u) => (
                       <path
                         key={`sel-u-${u.id}`}
-                        d={cleanedUpazilaPathMap.get(u.id) || u.path}
+                        d={u.path}
                         fill="none"
                         stroke={isDark ? '#A7F3D0' : '#ECFDF5'}
                         strokeWidth={0.65 / Math.sqrt(zoom)}
@@ -2400,10 +2059,139 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
             </>
           )}
 
-          {/* TIER 3: 544 Upazilas (Designed to match Divisions & Districts seamlessly) */}
+          {/* TIER 3: 503 Upazilas + 4 Metro City Corporations (Unified TopoJSON Geometry) */}
           {effectiveLayer === 'upazilas' && (
             <>
               <g>
+                {cityCorporations.map((cc) => {
+                  const parentDist = districtMap.get(cc.districtId);
+                  const divMeta = DIVISION_META[cc.divisionId];
+                  const isHovered = cc.id === hoveredCityCorpId;
+                  const isConquered =
+                    conquestMode && Boolean(conqueredDistrictIds?.has(cc.districtId));
+                  const isSelectedParent =
+                    !conquestMode && !selectedUpazilaId && selectedDistrictId === cc.districtId;
+                  const isConquestSelectedParent =
+                    conquestMode && !selectedUpazilaId && selectedDistrictId === cc.districtId;
+                  const matchesFilter = parentDist ? doesDistrictMatchFilter(parentDist) : true;
+
+                  let fill = isDark ? divMeta?.darkFill || '#1E293B' : divMeta?.fill || '#EDF2F7';
+                  let stroke = isDark ? '#475569' : '#94A3B8';
+                  let strokeWidth = 0.52;
+                  let strokeOpacity = isDark ? 0.62 : 0.72;
+                  let opacity = 1;
+
+                  if (conquestMode) {
+                    fill = isDark ? '#182234' : '#F1F5F9';
+                    stroke = isDark ? '#475569' : '#94A3B8';
+                    strokeWidth = 0.55;
+                    strokeOpacity = 0.75;
+
+                    if (isConquestSelectedParent) {
+                      fill = isConquered
+                        ? isDark
+                          ? '#059669'
+                          : '#047857'
+                        : isDark
+                        ? '#1D4ED8'
+                        : '#2563EB';
+                      stroke = isConquered ? '#FBBF24' : isDark ? '#93C5FD' : '#1E3A8A';
+                      strokeWidth = 1.65;
+                      strokeOpacity = 1;
+                    } else if (isConquered) {
+                      fill = isDark ? '#059669' : '#10B981';
+                      stroke = isDark ? '#6EE7B7' : '#065F46';
+                      strokeWidth = 0.95;
+                      strokeOpacity = 0.92;
+                    } else if (isHovered) {
+                      fill = isDark ? '#273549' : '#E2E8F0';
+                      stroke = isDark ? '#F8FAFC' : '#0F172A';
+                      strokeWidth = 1.15;
+                      strokeOpacity = 0.95;
+                    }
+                  } else if (selectedUpazilaId && activeRiverIds.length === 0) {
+                    fill = isDark ? '#141D2E' : '#F1F5F9';
+                    stroke = isDark ? '#334155' : '#CBD5E1';
+                    strokeWidth = 0.45;
+                    strokeOpacity = 0.65;
+                    opacity = 0.72;
+                  } else if (isSelectedParent) {
+                    fill = isDark ? '#065F46' : '#D1FAE5';
+                    stroke = isDark ? '#34D399' : '#059669';
+                    strokeWidth = 0.68;
+                    strokeOpacity = 0.85;
+                  } else if (hasFilterActive) {
+                    if (matchesFilter) {
+                      if (
+                        activeRiverIds.length > 0 &&
+                        !isAllRiversFilter &&
+                        appliedDirections.length === 0 &&
+                        !selectedDivisionId
+                      ) {
+                        fill = isDark ? '#0C4A6E' : '#DBEAFE';
+                        stroke = isDark ? '#38BDF8' : '#0284C7';
+                        strokeWidth = 0.85;
+                        strokeOpacity = 0.88;
+                      } else {
+                        fill = isHovered
+                          ? isDark
+                            ? divMeta?.darkHoverFill || '#334155'
+                            : divMeta?.hoverFill || '#CBD5E1'
+                          : isDark
+                          ? divMeta?.darkFill || '#1E293B'
+                          : divMeta?.fill || '#E2E8F0';
+                      }
+                    } else {
+                      fill = isDark ? '#111827' : '#F1F5F9';
+                      stroke = isDark ? '#1E293B' : '#CBD5E1';
+                      strokeOpacity = 0.45;
+                      opacity = 0.34;
+                    }
+                  } else if (isHovered) {
+                    fill = isDark
+                      ? divMeta?.darkHoverFill || '#334155'
+                      : divMeta?.hoverFill || '#CBD5E1';
+                    stroke = isDark ? '#F8FAFC' : '#0F172A';
+                    strokeWidth = 1.15;
+                    strokeOpacity = 0.95;
+                  }
+
+                  return (
+                    <path
+                      key={cc.id}
+                      d={cc.path}
+                      fill={fill}
+                      stroke={stroke}
+                      strokeWidth={strokeWidth / Math.sqrt(zoom)}
+                      strokeOpacity={strokeOpacity}
+                      strokeLinejoin="round"
+                      opacity={opacity}
+                      className="cursor-pointer transition-[fill,opacity] duration-150 focus:outline-none"
+                      tabIndex={0}
+                      role="button"
+                      aria-label={lang === 'bn' ? cc.bnName : cc.name}
+                      onMouseEnter={() => {
+                        setHoveredUpazilaId(null);
+                        setHoveredCityCorpId(cc.id);
+                      }}
+                      onMouseLeave={() => {
+                        setHoveredCityCorpId((prev) => (prev === cc.id ? null : prev));
+                      }}
+                      onClick={() => {
+                        if (dragStartRef.current?.moved || touchStateRef.current.moved) {
+                          return;
+                        }
+                        onSelectDistrict(cc.districtId);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onSelectDistrict(cc.districtId);
+                        }
+                      }}
+                    />
+                  );
+                })}
                 {upazilas.map((u) => {
                   const divMeta = DIVISION_META[u.divisionId];
                   const isSelected = u.id === selectedUpazilaId;
@@ -2526,7 +2314,7 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
                   return (
                     <path
                       key={u.id}
-                      d={cleanedUpazilaPathMap.get(u.id) || u.path}
+                      d={u.path}
                       fill={fill}
                       stroke={stroke}
                       strokeWidth={strokeWidth / Math.sqrt(zoom)}
@@ -2537,7 +2325,10 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
                       tabIndex={0}
                       role="button"
                       aria-label={`${u.bnName} (${u.name})`}
-                      onMouseEnter={() => setHoveredUpazilaId(u.id)}
+                      onMouseEnter={() => {
+                        setHoveredCityCorpId(null);
+                        setHoveredUpazilaId(u.id);
+                      }}
                       onClick={() => {
                         if (dragStartRef.current?.moved || touchStateRef.current.moved) {
                           return;
@@ -2555,20 +2346,16 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
                 })}
               </g>
 
-              {/* District & Division Hierarchy Borders Overlay (clean & crisp without over-stroking coastal islets) */}
+              {/* Unified District & Division Hierarchy Borders Overlay */}
               <g className="pointer-events-none">
                 {districts.map((d) => {
                   const isParentOrSelected =
                     selectedUpazila?.districtId === d.id || selectedDistrictId === d.id;
                   const matchesFilter = !hasFilterActive || doesDistrictMatchFilter(d);
-                  const borderPath =
-                    exactDistrictBorderPaths.get(d.id) ||
-                    cleanedDistrictPathMap.get(d.id) ||
-                    d.path;
                   return (
                     <path
                       key={`upz-dist-border-${d.id}`}
-                      d={borderPath}
+                      d={d.path}
                       fill="none"
                       stroke={
                         isParentOrSelected
@@ -2583,15 +2370,15 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
                           ? '#64748B'
                           : '#475569'
                       }
-                      strokeWidth={(isParentOrSelected ? 1.1 : 0.78) / Math.sqrt(zoom)}
+                      strokeWidth={(isParentOrSelected ? 1.3 : 0.92) / Math.sqrt(zoom)}
                       strokeOpacity={
                         isParentOrSelected
-                          ? 0.9
+                          ? 0.92
                           : selectedUpazilaId && !conquestMode
-                          ? 0.42
+                          ? 0.45
                           : matchesFilter
-                          ? 0.62
-                          : 0.22
+                          ? 0.72
+                          : 0.24
                       }
                       strokeLinecap="round"
                       strokeLinejoin="round"
@@ -2603,11 +2390,7 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
                   return (
                     <path
                       key={`upz-div-border-${div.id}`}
-                      d={
-                        exactDivisionBorderPaths.get(div.id) ||
-                        cleanedDivisionPathMap.get(div.id) ||
-                        div.path
-                      }
+                      d={div.path}
                       fill="none"
                       stroke={
                         isSelectedDiv
@@ -2618,9 +2401,9 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
                           ? '#94A3B8'
                           : '#334155'
                       }
-                      strokeWidth={(isSelectedDiv ? 1.5 : 0.92) / Math.sqrt(zoom)}
+                      strokeWidth={(isSelectedDiv ? 1.55 : 0.98) / Math.sqrt(zoom)}
                       strokeOpacity={
-                        selectedUpazilaId ? 0.2 : isSelectedDiv ? 0.85 : 0.36
+                        selectedUpazilaId ? 0.22 : isSelectedDiv ? 0.85 : 0.4
                       }
                       strokeLinecap="round"
                       strokeLinejoin="round"
@@ -2639,7 +2422,7 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
                 return (
                   <path
                     key={div.id}
-                    d={cleanedDivisionPathMap.get(div.id) || div.path}
+                    d={div.path}
                     fill="none"
                     stroke={
                       isSelectedDiv
@@ -2918,8 +2701,27 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
                 )}
               </g>
 
-              {/* Clean Dark-Slate Upazila Labels */}
+              {/* Clean Dark-Slate Upazila & City Corporation Labels */}
               <g className="pointer-events-none select-none">
+                {visibleUpazilaLabels.cityCorpLabels.map(
+                  ({ cc, fontSize, text, x, y }) => (
+                    <text
+                      key={`cc-lbl-${cc.id}`}
+                      x={x}
+                      y={y}
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      fontSize={fontSize}
+                      fontWeight="600"
+                      fill={isDark ? '#CBD5E1' : '#334155'}
+                      stroke={labelHaloColor}
+                      strokeWidth={fontSize * 0.26}
+                      style={{ paintOrder: 'stroke' }}
+                    >
+                      {text}
+                    </text>
+                  )
+                )}
                 {visibleUpazilaLabels.upazilaLabels.map(
                   ({ u, isSelected, isNeighbor, fontSize, text, x, y }) => {
                     const isConquered = conquestMode && Boolean(conqueredUpazilaIds?.has(u.id));
@@ -3085,6 +2887,34 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
                 {lang === 'bn' ? 'পার্শ্ববর্তী উপজেলা · ক্লিক করুন' : 'Bordering upazila · Click to open'}
               </div>
             )}
+          </div>
+        )}
+
+        {effectiveLayer === 'upazilas' && !hoveredUpazila && hoveredCityCorp && tooltipPos && !isDragging && (
+          <div
+            className="hidden sm:block absolute z-20 pointer-events-none bg-slate-900 dark:bg-slate-800 text-white border border-slate-700 rounded-lg px-3 py-2 shadow-lg max-w-[245px]"
+            style={{
+              left: Math.min(tooltipPos.x + 14, (containerRef.current?.clientWidth || 500) - 225),
+              top: Math.max(tooltipPos.y - 54, 12),
+            }}
+          >
+            <div className="text-sm font-semibold leading-tight">
+              {lang === 'bn' ? hoveredCityCorp.bnName : hoveredCityCorp.name}
+            </div>
+            <div className="text-xs text-slate-300 mt-0.5">
+              {lang === 'bn'
+                ? `${districtMap.get(hoveredCityCorp.districtId)?.bnName || ''} জেলা · ${
+                    DIVISION_META[hoveredCityCorp.divisionId]?.bnName || ''
+                  } বিভাগ`
+                : `${districtMap.get(hoveredCityCorp.districtId)?.name || ''} Dist. · ${
+                    DIVISION_META[hoveredCityCorp.divisionId]?.name || ''
+                  } Div.`}
+            </div>
+            <div className="text-[11px] font-medium text-emerald-300 mt-1">
+              {lang === 'bn'
+                ? `${districtMap.get(hoveredCityCorp.districtId)?.bnName || ''} জেলা দেখতে ক্লিক করুন`
+                : `Click to select ${districtMap.get(hoveredCityCorp.districtId)?.name || ''} District`}
+            </div>
           </div>
         )}
 

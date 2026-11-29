@@ -915,7 +915,7 @@ export default function App() {
                                   </div>
                                   <div className="text-xs text-emerald-700 dark:text-emerald-400">
                                     {lang === 'bn'
-                                      ? `উপজেলা/থানা · ${item.district?.bnName || ''} জেলা, ${
+                                      ? `উপজেলা · ${item.district?.bnName || ''} জেলা, ${
                                           DIVISION_META[item.upazila.divisionId]?.bnName || ''
                                         } বিভাগ`
                                       : `Upazila · ${item.district?.name || ''} Dist., ${
@@ -947,6 +947,7 @@ export default function App() {
                   <BangladeshMapCanvas
                     districts={mapGeoData.districts}
                     upazilas={upazilaGeoData.upazilas}
+                    cityCorporations={upazilaGeoData.cityCorporations || []}
                     divisions={mapGeoData.divisions}
                     rivers={mapGeoData.rivers}
                     selectedDistrictId={selectedDistrictId}
@@ -971,6 +972,7 @@ export default function App() {
                   <DistrictDetailPanel
                     districts={mapGeoData.districts}
                     upazilas={upazilaGeoData.upazilas}
+                    cityCorporations={upazilaGeoData.cityCorporations || []}
                     divisions={mapGeoData.divisions}
                     rivers={mapGeoData.rivers}
                     selectedDistrictId={selectedDistrictId}
@@ -997,6 +999,7 @@ export default function App() {
                 <BangladeshMapCanvas
                   districts={mapGeoData.districts}
                   upazilas={upazilaGeoData.upazilas}
+                  cityCorporations={upazilaGeoData.cityCorporations || []}
                   divisions={mapGeoData.divisions}
                   rivers={mapGeoData.rivers}
                   selectedDistrictId={selectedDistrictId}
@@ -1038,6 +1041,7 @@ export default function App() {
             divisions={mapGeoData.divisions}
             districts={mapGeoData.districts}
             upazilas={upazilaGeoData.upazilas}
+            cityCorporations={upazilaGeoData.cityCorporations || []}
             rivers={mapGeoData.rivers}
             lang={lang}
             theme={theme}
@@ -1109,8 +1113,8 @@ export default function App() {
                   </div>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                     {lang === 'bn'
-                      ? 'মানচিত্রে জুম (+)/স্ক্রল করলে পর্যায়ক্রমে ৮টি বিভাগ, ৬৪টি জেলা এবং ৫৪৪টি উপজেলা দেখা যাবে।'
-                      : 'Zoom in or scroll to reveal 8 Divisions, then 64 Districts, and finally 544 Upazilas.'}
+                      ? `মানচিত্রে জুম (+)/স্ক্রল করলে পর্যায়ক্রমে ৮টি বিভাগ, ৬৪টি জেলা এবং ${formatNum(upazilaGeoData.upazilas.length, lang)}টি উপজেলা দেখা যাবে।`
+                      : `Zoom in or scroll to reveal 8 Divisions, then 64 Districts, and finally ${upazilaGeoData.upazilas.length} Upazilas.`}
                   </p>
                 </div>
               </div>

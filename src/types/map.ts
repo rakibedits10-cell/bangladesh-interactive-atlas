@@ -50,6 +50,18 @@ export interface GeoRiver {
   districts: string[];
 }
 
+export interface GeoCityCorporation {
+  id: string;
+  districtId: string;
+  divisionId: string;
+  name: string;
+  bnName: string;
+  cx: number;
+  cy: number;
+  bbox: [number, number, number, number];
+  path: string;
+}
+
 export interface BdMapGeoData {
   viewBox: string;
   divisions: GeoDivision[];
@@ -59,4 +71,5 @@ export interface BdMapGeoData {
 
 export interface BdUpazilasGeoData {
   upazilas: GeoUpazila[];
+  cityCorporations?: GeoCityCorporation[];
 }

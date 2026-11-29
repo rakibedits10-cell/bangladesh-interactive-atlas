@@ -36,6 +36,7 @@ import {
 } from '../utils/conquestPhotocard';
 import { formatNum, toBnDigits } from '../utils/format';
 import type {
+  GeoCityCorporation,
   GeoDistrict,
   GeoDivision,
   GeoRiver,
@@ -48,6 +49,7 @@ interface ConquerBangladeshPageProps {
   divisions: GeoDivision[];
   districts: GeoDistrict[];
   upazilas: GeoUpazila[];
+  cityCorporations?: GeoCityCorporation[];
   rivers: GeoRiver[];
   lang: Lang;
   theme: Theme;
@@ -155,6 +157,7 @@ export const ConquerBangladeshPage: React.FC<ConquerBangladeshPageProps> = ({
   divisions,
   districts,
   upazilas,
+  cityCorporations = [],
   rivers,
   lang,
   theme,
@@ -873,6 +876,7 @@ export const ConquerBangladeshPage: React.FC<ConquerBangladeshPageProps> = ({
             <BangladeshMapCanvas
               districts={districts}
               upazilas={upazilas}
+              cityCorporations={cityCorporations}
               divisions={divisions}
               rivers={[]}
               selectedDivisionId={selectedTier === 'division' ? selectedId : null}
@@ -1893,8 +1897,8 @@ export const ConquerBangladeshPage: React.FC<ConquerBangladeshPageProps> = ({
                   </div>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                     {lang === 'bn'
-                      ? 'প্রথমে মানচিত্রে ৮টি বিভাগ দেখা যাবে। মানচিত্রের নির্দিষ্ট স্থানে জুম (+) বা চিমটি করলে প্রথমে ৬৪টি জেলা এবং আরও জুম করলে ৫৪৪টি উপজেলা খুলে যাবে। যেকোনো বিভাগ, জেলা বা উপজেলায় ক্লিক করলে (অথবা উপরের সার্চ বারে নাম লিখলে) সরাসরি সেটির অভিযান কার্ড ওপেন হবে।'
-                      : 'The map opens with 8 Divisions—zoom in (+) or pinch an area to reveal 64 Districts, and zoom further to unlock 544 Upazilas. Tap any Division, District, or Upazila (or search by name above) to jump straight to its conquest briefing.'}
+                      ? `প্রথমে মানচিত্রে ৮টি বিভাগ দেখা যাবে। মানচিত্রের নির্দিষ্ট স্থানে জুম (+) বা চিমটি করলে প্রথমে ৬৪টি জেলা এবং আরও জুম করলে ${formatNum(upazilas.length, lang)}টি উপজেলা খুলে যাবে। যেকোনো বিভাগ, জেলা বা উপজেলায় ক্লিক করলে (অথবা উপরের সার্চ বারে নাম লিখলে) সরাসরি সেটির অভিযান কার্ড ওপেন হবে।`
+                      : `The map opens with 8 Divisions—zoom in (+) or pinch an area to reveal 64 Districts, and zoom further to unlock ${upazilas.length} Upazilas. Tap any Division, District, or Upazila (or search by name above) to jump straight to its conquest briefing.`}
                   </p>
                 </div>
               </div>
@@ -1926,7 +1930,7 @@ export const ConquerBangladeshPage: React.FC<ConquerBangladeshPageProps> = ({
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                     {lang === 'bn'
                       ? 'সফল হলে এলাকাটি মানচিত্রে স্থায়ীভাবে সবুজ চিহ্নে যুক্ত হবে এবং আপনার মোট অগ্রগতি বাড়বে।'
-                      : 'Conquered areas turn emerald green permanently on your map and count toward your 616-territory progress.'}
+                      : `Conquered areas turn emerald green permanently on your map and count toward your ${8 + 64 + upazilas.length}-territory progress.`}
                   </p>
                 </div>
               </div>

@@ -618,14 +618,14 @@ export const QuizPage: React.FC<QuizPageProps> = ({
     () => [
       {
         id: 'all',
-        labelBn: 'সকল জেলা (৫৪৪ উপজেলা)',
-        labelEn: 'All Districts (544 Upazilas)',
+        labelBn: `সকল জেলা (${formatNum(upazilas.length, lang)} উপজেলা)`,
+        labelEn: `All Districts (${upazilas.length} Upazilas)`,
         subBn: 'সরাসরি যেকোনো উপজেলা খুঁজুন',
         subEn: 'Search any upazila directly',
       },
       ...districtPickerOptions,
     ],
-    [districtPickerOptions]
+    [districtPickerOptions, upazilas.length, lang]
   );
 
   const upazilasForPicker = useMemo(() => {
@@ -1048,13 +1048,13 @@ export const QuizPage: React.FC<QuizPageProps> = ({
                   id="quiz-u-picker"
                   label={
                     lang === 'bn'
-                      ? `উপজেলা / থানা বেছে নিন (${formatNum(upazilasForPicker.length, lang)}টি)`
-                      : `Choose Upazila / Thana (${upazilasForPicker.length})`
+                      ? `উপজেলা বেছে নিন (${formatNum(upazilasForPicker.length, lang)}টি)`
+                      : `Choose Upazila (${upazilasForPicker.length})`
                   }
                   value={selectedUpazilaId}
                   options={upazilaPickerOptions}
-                  placeholderBn="উপজেলা বা থানার নাম লিখুন (যেমন: সাভার)..."
-                  placeholderEn="Type upazila or thana name (e.g. Savar)..."
+                  placeholderBn="উপজেলার নাম লিখুন (যেমন: সাভার)..."
+                  placeholderEn="Type upazila name (e.g. Savar)..."
                   lang={lang}
                   onChange={setSelectedUpazilaId}
                 />

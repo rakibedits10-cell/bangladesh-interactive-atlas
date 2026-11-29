@@ -982,8 +982,8 @@ export function generateQuizQuestions(
             nextId('dist-u-min'),
             priority,
             'geography_borders',
-            `${pBn}${dist.bnName} জেলার নিচের উপজেলা/থানাগুলোর মধ্যে কোনটির আয়তন সবচেয়ে ছোট?`,
-            `${pEn}Which of these upazilas/thanas in ${dist.name} District is the smallest in area?`,
+            `${pBn}${dist.bnName} জেলার নিচের উপজেলাগুলোর মধ্যে কোনটির আয়তন সবচেয়ে ছোট?`,
+            `${pEn}Which of these upazilas in ${dist.name} District is the smallest in area?`,
             { bn: smallest.bnName, en: smallest.name },
             sortedByArea.slice(0, -1).map((u) => ({ bn: u.bnName, en: u.name })),
             `${smallest.bnName}-এর আয়তন প্রায় ${formatNum(smallest.areaKm2, 'bn')} বর্গ কিমি, যা ${dist.bnName} জেলায় সর্বনিম্ন।`,
@@ -1001,8 +1001,8 @@ export function generateQuizQuestions(
             nextId('dist-u-pop-max'),
             priority,
             'heritage_facts',
-            `${pBn}${dist.bnName} জেলার উপজেলা/থানাগুলোর মধ্যে জনসংখ্যার দিক থেকে সবচেয়ে বড় কোনটি?`,
-            `${pEn}Which upazila/thana in ${dist.name} District has the highest population?`,
+            `${pBn}${dist.bnName} জেলার উপজেলাগুলোর মধ্যে জনসংখ্যার দিক থেকে সবচেয়ে বড় কোনটি?`,
+            `${pEn}Which upazila in ${dist.name} District has the highest population?`,
             { bn: mostPopU.bnName, en: mostPopU.name },
             sortedByPop.slice(1).map((u) => ({ bn: u.bnName, en: u.name })),
             `${mostPopU.bnName}-এর জনসংখ্যা প্রায় ${formatNum(mostPopU.population || 0, 'bn')} জন, যা ${dist.bnName} জেলায় সর্বাধিক।`,
@@ -1016,8 +1016,8 @@ export function generateQuizQuestions(
             nextId('dist-u-pop-min'),
             priority,
             'heritage_facts',
-            `${pBn}${dist.bnName} জেলার উপজেলা/থানাগুলোর মধ্যে জনসংখ্যা সবচেয়ে কম কোনটির?`,
-            `${pEn}Which upazila/thana in ${dist.name} District has the lowest population?`,
+            `${pBn}${dist.bnName} জেলার উপজেলাগুলোর মধ্যে জনসংখ্যা সবচেয়ে কম কোনটির?`,
+            `${pEn}Which upazila in ${dist.name} District has the lowest population?`,
             { bn: leastPopU.bnName, en: leastPopU.name },
             sortedByPop.slice(0, -1).map((u) => ({ bn: u.bnName, en: u.name })),
             `${leastPopU.bnName}-এর জনসংখ্যা প্রায় ${formatNum(leastPopU.population || 0, 'bn')} জন, যা ${dist.bnName} জেলায় সর্বনিম্ন।`,
@@ -1039,8 +1039,8 @@ export function generateQuizQuestions(
               nextId('dist-u-dens-max'),
               priority,
               'heritage_facts',
-              `${pBn}${dist.bnName} জেলার উপজেলা/থানাগুলোর মধ্যে প্রতি বর্গকিলোমিটারে জনঘনত্ব সবচেয়ে বেশি কোনটিতে?`,
-              `${pEn}Which upazila or thana in ${dist.name} District has the highest population density?`,
+              `${pBn}${dist.bnName} জেলার উপজেলাগুলোর মধ্যে প্রতি বর্গকিলোমিটারে জনঘনত্ব সবচেয়ে বেশি কোনটিতে?`,
+              `${pEn}Which upazila in ${dist.name} District has the highest population density?`,
               { bn: densest.u.bnName, en: densest.u.name },
               withDens.slice(1).map((x) => ({ bn: x.u.bnName, en: x.u.name })),
               `${densest.u.bnName}-এ প্রতি বর্গকিলোমিটারে জনঘনত্ব প্রায় ${formatNum(densest.dens, 'bn')} জন, যা ${dist.bnName} জেলায় সর্বাধিক।`,
@@ -1054,8 +1054,8 @@ export function generateQuizQuestions(
               nextId('dist-u-dens-min'),
               priority,
               'heritage_facts',
-              `${pBn}${dist.bnName} জেলার উপজেলা/থানাগুলোর মধ্যে জনঘনত্ব সবচেয়ে কম কোনটিতে?`,
-              `${pEn}Which upazila or thana in ${dist.name} District has the lowest population density?`,
+              `${pBn}${dist.bnName} জেলার উপজেলাগুলোর মধ্যে জনঘনত্ব সবচেয়ে কম কোনটিতে?`,
+              `${pEn}Which upazila in ${dist.name} District has the lowest population density?`,
               { bn: sparsest.u.bnName, en: sparsest.u.name },
               withDens.slice(0, -1).map((x) => ({ bn: x.u.bnName, en: x.u.name })),
               `${sparsest.u.bnName}-এ প্রতি বর্গকিলোমিটারে জনঘনত্ব প্রায় ${formatNum(sparsest.dens, 'bn')} জন, যা ${dist.bnName} জেলায় সর্বনিম্ন।`,
@@ -1075,8 +1075,8 @@ export function generateQuizQuestions(
               nextId('dist-u-north'),
               priority,
               'geography_borders',
-              `${pBn}মানচিত্রে ${dist.bnName} জেলার সর্ব-উত্তরে অবস্থিত উপজেলা/থানা নিচের কোনটি?`,
-              `${pEn}On the map, which is the northernmost upazila/thana in ${dist.name} District?`,
+              `${pBn}মানচিত্রে ${dist.bnName} জেলার সর্ব-উত্তরে অবস্থিত উপজেলা নিচের কোনটি?`,
+              `${pEn}On the map, which is the northernmost upazila in ${dist.name} District?`,
               { bn: northMost.bnName, en: northMost.name },
               sortedNorth.slice(1).map((u) => ({ bn: u.bnName, en: u.name })),
               `${northMost.bnName} ${dist.bnName} জেলার উত্তর প্রান্তে অবস্থিত।`,
@@ -1090,8 +1090,8 @@ export function generateQuizQuestions(
               nextId('dist-u-south'),
               priority,
               'geography_borders',
-              `${pBn}মানচিত্রে ${dist.bnName} জেলার সর্ব-দক্ষিণে অবস্থিত উপজেলা/থানা নিচের কোনটি?`,
-              `${pEn}On the map, which is the southernmost upazila/thana in ${dist.name} District?`,
+              `${pBn}মানচিত্রে ${dist.bnName} জেলার সর্ব-দক্ষিণে অবস্থিত উপজেলা নিচের কোনটি?`,
+              `${pEn}On the map, which is the southernmost upazila in ${dist.name} District?`,
               { bn: southMost.bnName, en: southMost.name },
               sortedNorth.slice(0, -1).map((u) => ({ bn: u.bnName, en: u.name })),
               `${southMost.bnName} ${dist.bnName} জেলার দক্ষিণ প্রান্তে অবস্থিত।`,
@@ -1125,7 +1125,6 @@ export function generateQuizQuestions(
     }
 
     if (thorough && detail) {
-      const hasMetroInDist = distUpazilas.some((u) => u.name.toLowerCase().includes('thana'));
       pushQ(
         buildQuestion(
           nextId('dist-metro-check'),
@@ -1150,7 +1149,7 @@ export function generateQuizQuestions(
           `${dist.name} District was established in ${detail.established}.`
         )
       );
-      if (hasMetroInDist || distUpazilas.length >= 6) {
+      if (distUpazilas.length >= 5) {
         const nonLeakDistFacts = detail.interestingFactsBn
           .map((fb, idx) => ({ bn: fb, en: detail.interestingFactsEn[idx] }))
           .filter(
@@ -1241,8 +1240,8 @@ export function generateQuizQuestions(
           nextId('div-ucount'),
           priority,
           'geography_borders',
-          `${divMeta.bnName} বিভাগে মোট কয়টি উপজেলা ও থানা রয়েছে?`,
-          `How many upazilas & thanas are there in ${divMeta.name} Division?`,
+          `${divMeta.bnName} বিভাগে মোট কয়টি উপজেলা রয়েছে?`,
+          `How many upazilas are there in ${divMeta.name} Division?`,
           { bn: `${formatNum(divUpazilas.length, 'bn')}টি`, en: `${divUpazilas.length}` },
           divisions
             .filter((d) => d.id !== div.id)
@@ -1251,8 +1250,8 @@ export function generateQuizQuestions(
               return { bn: `${formatNum(cnt, 'bn')}টি`, en: `${cnt}` };
             })
             .filter((o) => o.en !== `${divUpazilas.length}`),
-          `${divMeta.bnName} বিভাগে মোট ${formatNum(divUpazilas.length, 'bn')}টি উপজেলা ও থানা রয়েছে।`,
-          `${divMeta.name} Division has ${divUpazilas.length} upazilas and thanas.`
+          `${divMeta.bnName} বিভাগে মোট ${formatNum(divUpazilas.length, 'bn')}টি উপজেলা রয়েছে।`,
+          `${divMeta.name} Division has ${divUpazilas.length} upazilas.`
         )
       );
 
@@ -1617,12 +1616,12 @@ export function generateQuizQuestions(
             nextId('div-dupz-max'),
             priority,
             'geography_borders',
-            `${divMeta.bnName} বিভাগের জেলাগুলোর মধ্যে উপজেলা ও থানা মিলিয়ে সর্বাধিক প্রশাসনিক ইউনিট রয়েছে কোন জেলায়?`,
-            `Which district in ${divMeta.name} Division has the highest number of upazilas and thanas?`,
+            `${divMeta.bnName} বিভাগের জেলাগুলোর মধ্যে সর্বাধিক উপজেলা রয়েছে কোন জেলায়?`,
+            `Which district in ${divMeta.name} Division has the highest number of upazilas?`,
             { bn: `${mostU.d.bnName} জেলা`, en: `${mostU.d.name} District` },
             divDistsByUnitCnt.slice(1).map((x) => ({ bn: `${x.d.bnName} জেলা`, en: `${x.d.name} District` })),
-            `${mostU.d.bnName} জেলায় ${formatNum(mostU.cnt, 'bn')}টি উপজেলা/থানা রয়েছে, যা ${divMeta.bnName} বিভাগে সর্বাধিক।`,
-            `${mostU.d.name} District contains ${mostU.cnt} upazilas/thanas, the highest in ${divMeta.name} Division.`
+            `${mostU.d.bnName} জেলায় ${formatNum(mostU.cnt, 'bn')}টি উপজেলা রয়েছে, যা ${divMeta.bnName} বিভাগে সর্বাধিক।`,
+            `${mostU.d.name} District contains ${mostU.cnt} upazilas, the highest in ${divMeta.name} Division.`
           )
         );
       }
@@ -1638,8 +1637,8 @@ export function generateQuizQuestions(
               nextId('div-umax'),
               priority,
               'geography_borders',
-              `${divMeta.bnName} বিভাগের সব উপজেলা/থানার মধ্যে আয়তনে সবচেয়ে বড় কোনটি?`,
-              `Which upazila or thana in ${divMeta.name} Division has the largest land area?`,
+              `${divMeta.bnName} বিভাগের সব উপজেলার মধ্যে আয়তনে সবচেয়ে বড় কোনটি?`,
+              `Which upazila in ${divMeta.name} Division has the largest land area?`,
               { bn: maxU.bnName, en: maxU.name },
               divUpzByArea.slice(1, 12).map((u) => ({ bn: u.bnName, en: u.name })),
               `${maxU.bnName} (${distMap.get(maxU.districtId)?.bnName || ''} জেলা) ~${formatNum(maxU.areaKm2, 'bn')} কিমি², যা ${divMeta.bnName} বিভাগে বৃহত্তম।`,
@@ -1653,8 +1652,8 @@ export function generateQuizQuestions(
               nextId('div-umin'),
               priority,
               'geography_borders',
-              `${divMeta.bnName} বিভাগের সব উপজেলা/থানার মধ্যে আয়তনে সবচেয়ে ছোট কোনটি?`,
-              `Which upazila or thana in ${divMeta.name} Division is the smallest in land area?`,
+              `${divMeta.bnName} বিভাগের সব উপজেলার মধ্যে আয়তনে সবচেয়ে ছোট কোনটি?`,
+              `Which upazila in ${divMeta.name} Division is the smallest in land area?`,
               { bn: minU.bnName, en: minU.name },
               divUpzByArea.slice(-12, -1).map((u) => ({ bn: u.bnName, en: u.name })),
               `${minU.bnName} (${distMap.get(minU.districtId)?.bnName || ''} জেলা) ~${formatNum(minU.areaKm2, 'bn')} কিমি², যা ${divMeta.bnName} বিভাগে ক্ষুদ্রতম।`,
@@ -1675,12 +1674,12 @@ export function generateQuizQuestions(
                 nextId('div-upop-max'),
                 priority,
                 'heritage_facts',
-                `${divMeta.bnName} বিভাগের উপজেলা/থানাগুলোর মধ্যে ২০২২ সালের জনশুমারিতে সর্বাধিক জনবহুল কোনটি?`,
-                `Which upazila or thana in ${divMeta.name} Division has the largest 2022 population?`,
+                `${divMeta.bnName} বিভাগের উপজেলাগুলোর মধ্যে ২০২২ সালের জনশুমারিতে সর্বাধিক জনবহুল কোনটি?`,
+                `Which upazila in ${divMeta.name} Division has the largest 2022 population?`,
                 { bn: maxPopU.bnName, en: maxPopU.name },
                 divUpzByPop.slice(1, 12).map((u) => ({ bn: u.bnName, en: u.name })),
-                `${maxPopU.bnName} (~${formatNum(maxPopU.population || 0, 'bn')} জন) ${divMeta.bnName} বিভাগের সর্বাধিক জনবহুল ইউনিট।`,
-                `${maxPopU.name} (~${(maxPopU.population || 0).toLocaleString()}) is the most populous unit in ${divMeta.name} Division.`
+                `${maxPopU.bnName} (~${formatNum(maxPopU.population || 0, 'bn')} জন) ${divMeta.bnName} বিভাগের সর্বাধিক জনবহুল উপজেলা।`,
+                `${maxPopU.name} (~${(maxPopU.population || 0).toLocaleString()}) is the most populous upazila in ${divMeta.name} Division.`
               )
             );
           }
@@ -1690,11 +1689,11 @@ export function generateQuizQuestions(
                 nextId('div-upop-min'),
                 priority,
                 'heritage_facts',
-                `${divMeta.bnName} বিভাগের উপজেলা/থানাগুলোর মধ্যে জনসংখ্যা সবচেয়ে কম কোনটির?`,
-                `Which upazila or thana in ${divMeta.name} Division has the lowest population?`,
+                `${divMeta.bnName} বিভাগের উপজেলাগুলোর মধ্যে জনসংখ্যা সবচেয়ে কম কোনটির?`,
+                `Which upazila in ${divMeta.name} Division has the lowest population?`,
                 { bn: minPopU.bnName, en: minPopU.name },
                 divUpzByPop.slice(-12, -1).map((u) => ({ bn: u.bnName, en: u.name })),
-                `${minPopU.bnName} (~${formatNum(minPopU.population || 0, 'bn')} জন) ${divMeta.bnName} বিভাগের সর্বনিম্ন জনসংখ্যার ইউনিট।`,
+                `${minPopU.bnName} (~${formatNum(minPopU.population || 0, 'bn')} জন) ${divMeta.bnName} বিভাগের সর্বনিম্ন জনসংখ্যার উপজেলা।`,
                 `${minPopU.name} (~${(minPopU.population || 0).toLocaleString()}) has the lowest population in ${divMeta.name} Division.`
               )
             );
@@ -1807,8 +1806,8 @@ export function generateQuizQuestions(
               nextId('div-upz-in'),
               priority,
               'geography_borders',
-              `নিচের কোন উপজেলা/থানাটি ${divMeta.bnName} বিভাগের ভেতরে অবস্থিত?`,
-              `Which of these upazilas/thanas is located within ${divMeta.name} Division?`,
+              `নিচের কোন উপজেলাটি ${divMeta.bnName} বিভাগের ভেতরে অবস্থিত?`,
+              `Which of these upazilas is located within ${divMeta.name} Division?`,
               { bn: du.bnName, en: du.name },
               outsideDivUpazilas.map((ou) => ({ bn: ou.bnName, en: ou.name })),
               `${du.bnName} (${distMap.get(du.districtId)?.bnName || ''} জেলা) ${divMeta.bnName} বিভাগে অবস্থিত।`,
@@ -2393,8 +2392,8 @@ export function generateQuizQuestions(
           }
         );
         const relPos = getRelativeOffsetLabel(u, parentDist);
-        const uLabelBn = `${u.bnName} ${uDetail.isUrbanThana ? 'থানা' : 'উপজেলা'}`;
-        const uLabelEn = `${u.name} ${uDetail.isUrbanThana ? 'Thana' : 'Upazila'}`;
+        const uLabelBn = `${u.bnName} উপজেলা`;
+        const uLabelEn = `${u.name} Upazila`;
         const distMeta = DISTRICT_DETAILS[parentDist.id];
 
         // TIER 1: 100% strictly about THIS Upazila (u)
@@ -2760,7 +2759,7 @@ export function generateQuizQuestions(
           );
         }
 
-        // 6. Direct Administrative & Geographic Identity Questions (All 544 Upazilas)
+        // 6. Direct Administrative & Geographic Identity Questions (All 503 Upazilas)
         const isSadarUnit = u.name.toLowerCase().includes('sadar') || u.bnName.includes('সদর');
         pushQ(
           buildQuestion(
@@ -2770,58 +2769,32 @@ export function generateQuizQuestions(
             `প্রশাসনিক নাম ও মর্যাদা অনুযায়ী ${uLabelBn} কি ‘${parentDist.bnName} সদর’ হিসেবে পরিচিত?`,
             `Is ${uLabelEn} designated as ${parentDist.name} Sadar?`,
             isSadarUnit
-              ? { bn: `হ্যাঁ, এটি ${parentDist.bnName} সদর এলাকা`, en: `Yes, it is ${parentDist.name} Sadar` }
-              : { bn: `না, এটি সদর নয় — জেলার অন্য একটি ইউনিট`, en: `No, it is a non-Sadar unit in ${parentDist.name}` },
+              ? { bn: `হ্যাঁ, এটি ${parentDist.bnName} সদর উপজেলা`, en: `Yes, it is ${parentDist.name} Sadar` }
+              : { bn: `না, এটি সদর নয় — জেলার অন্য একটি উপজেলা`, en: `No, it is a non-Sadar upazila in ${parentDist.name}` },
             [
               isSadarUnit
-                ? { bn: `না, এটি সদর নয় — জেলার অন্য একটি ইউনিট`, en: `No, it is a non-Sadar unit in ${parentDist.name}` }
-                : { bn: `হ্যাঁ, এটি ${parentDist.bnName} সদর এলাকা`, en: `Yes, it is ${parentDist.name} Sadar` },
+                ? { bn: `না, এটি সদর নয় — জেলার অন্য একটি উপজেলা`, en: `No, it is a non-Sadar upazila in ${parentDist.name}` }
+                : { bn: `হ্যাঁ, এটি ${parentDist.bnName} সদর উপজেলা`, en: `Yes, it is ${parentDist.name} Sadar` },
               { bn: `এটি বাংলাদেশের কোনো জেলাতেই অবস্থিত নয়`, en: `It is not located in any district of Bangladesh` },
               { bn: `এটি একটি স্বতন্ত্র বিভাগীয় সদর দপ্তর মাত্র`, en: `It is exclusively a divisional border outpost` },
             ],
             isSadarUnit
-              ? `${uLabelBn} ${parentDist.bnName} জেলার সদর প্রশাসনিক এলাকা।`
-              : `${uLabelBn} ${parentDist.bnName} জেলার একটি আলাদা উপজেলা/থানা (সদর নয়)।`,
+              ? `${uLabelBn} ${parentDist.bnName} জেলার সদর প্রশাসনিক উপজেলা।`
+              : `${uLabelBn} ${parentDist.bnName} জেলার একটি আলাদা উপজেলা (সদর নয়)।`,
             isSadarUnit
               ? `${uLabelEn} serves as ${parentDist.name} Sadar.`
-              : `${uLabelEn} is a non-Sadar administrative unit in ${parentDist.name} District.`
+              : `${uLabelEn} is a non-Sadar upazila in ${parentDist.name} District.`
           )
         );
 
-        pushQ(
-          buildQuestion(
-            nextId('u-admin-unit'),
-            1,
-            'heritage_facts',
-            `প্রশাসনিক কাঠামো অনুযায়ী ${u.bnName} নিচের কোন ধরনের এলাকা?`,
-            `Administratively, what type of local unit is ${u.name}?`,
-            uDetail.isUrbanThana
-              ? { bn: 'মহানগর থানা এলাকা', en: 'Metropolitan City Thana' }
-              : { bn: 'উপজেলা প্রশাসনিক এলাকা', en: 'Upazila Administrative Unit' },
-            [
-              uDetail.isUrbanThana
-                ? { bn: 'উপজেলা প্রশাসনিক এলাকা', en: 'Upazila Administrative Unit' }
-                : { bn: 'মহানগর থানা এলাকা', en: 'Metropolitan City Thana' },
-              { bn: 'বিভাগীয় সদর দপ্তর মাত্র', en: 'Divisional Headquarters Only' },
-              { bn: 'স্বতন্ত্র জেলা', en: 'Independent District' },
-            ],
-            `${u.bnName} ${parentDist.bnName} জেলার একটি ${uDetail.isUrbanThana ? 'মহানগর থানা' : 'উপজেলা'}।`,
-            `${u.name} is a ${uDetail.isUrbanThana ? 'metropolitan thana' : 'upazila'} under ${parentDist.name} District.`
-          )
-        );
-
-        const terrainBn = uDetail.isUrbanThana
-          ? 'মহানগর থানা এলাকা'
-          : uDetail.isHill
+        const terrainBn = uDetail.isHill
           ? 'পার্বত্য ও পাহাড়ি অঞ্চল'
           : uDetail.isHaor
           ? 'হাওর ও বিল বেষ্টিত অঞ্চল'
           : uDetail.isCoastal
           ? 'উপকূলীয় ব-দ্বীপ অঞ্চল'
           : 'নদীবিধৌত সমভূমি ও কৃষি অঞ্চল';
-        const terrainEn = uDetail.isUrbanThana
-          ? 'Metropolitan urban thana'
-          : uDetail.isHill
+        const terrainEn = uDetail.isHill
           ? 'Hill-tract forested region'
           : uDetail.isHaor
           ? 'Seasonal haor wetland basin'
@@ -2829,7 +2802,6 @@ export function generateQuizQuestions(
           ? 'Coastal deltaic estuary zone'
           : 'Riverine alluvial plain & agricultural zone';
         const terrainOptions: OptionPair[] = [
-          { bn: 'মহানগর থানা এলাকা', en: 'Metropolitan urban thana' },
           { bn: 'পার্বত্য ও পাহাড়ি অঞ্চল', en: 'Hill-tract forested region' },
           { bn: 'হাওর ও বিল বেষ্টিত অঞ্চল', en: 'Seasonal haor wetland basin' },
           { bn: 'উপকূলীয় ব-দ্বীপ অঞ্চল', en: 'Coastal deltaic estuary zone' },
@@ -3017,7 +2989,7 @@ export function generateQuizQuestions(
               nextId('u-area-avg'),
               1,
               'geography_borders',
-              `${parentDist.bnName} জেলার গড় উপজেলা/থানা আয়তনের (~${formatNum(Math.round(avgArea), 'bn')} কিমি²) তুলনায় ${uLabelBn}-এর আয়তন কেমন?`,
+              `${parentDist.bnName} জেলার গড় উপজেলা আয়তনের (~${formatNum(Math.round(avgArea), 'bn')} কিমি²) তুলনায় ${uLabelBn}-এর আয়তন কেমন?`,
               `How does ${uLabelEn}’s area compare to ${parentDist.name} District’s average (~${Math.round(avgArea)} km²)?`,
               areaVsAvgAns,
               [
@@ -3027,7 +2999,7 @@ export function generateQuizQuestions(
                 { bn: 'সমগ্র জেলার মোট আয়তনের সমান (১০০%)', en: 'Equal to the entire district area (100%)' },
               ],
               `${uLabelBn}-এর আয়তন প্রায় ${formatNum(u.areaKm2, 'bn')} কিমি², যেখানে জেলার গড় প্রায় ${formatNum(Math.round(avgArea), 'bn')} কিমি²।`,
-              `${uLabelEn} is ~${u.areaKm2} km² compared to the ${parentDist.name} unit average of ~${Math.round(avgArea)} km².`
+              `${uLabelEn} is ~${u.areaKm2} km² compared to the ${parentDist.name} upazila average of ~${Math.round(avgArea)} km².`
             )
           );
 
@@ -3036,26 +3008,26 @@ export function generateQuizQuestions(
             const popRatio = uPop / Math.max(1, avgPop);
             const popVsAvgAns: OptionPair =
               popRatio >= 1.15
-                ? { bn: 'জেলার গড় ইউনিট জনসংখ্যার চেয়ে বেশি', en: 'Above the district unit average' }
+                ? { bn: 'জেলার গড় উপজেলা জনসংখ্যার চেয়ে বেশি', en: 'Above the district upazila average' }
                 : popRatio <= 0.85
-                ? { bn: 'জেলার গড় ইউনিট জনসংখ্যার চেয়ে কম', en: 'Below the district unit average' }
-                : { bn: 'জেলার গড় ইউনিট জনসংখ্যার কাছাকাছি', en: 'Near the district unit average' };
+                ? { bn: 'জেলার গড় উপজেলা জনসংখ্যার চেয়ে কম', en: 'Below the district upazila average' }
+                : { bn: 'জেলার গড় উপজেলা জনসংখ্যার কাছাকাছি', en: 'Near the district upazila average' };
             pushQ(
               buildQuestion(
                 nextId('u-pop-avg'),
                 1,
                 'heritage_facts',
-                `${parentDist.bnName} জেলার গড় উপজেলা/থানা জনসংখ্যার তুলনায় ${uLabelBn}-এর জনসংখ্যা কেমন?`,
-                `How does ${uLabelEn}’s population compare to ${parentDist.name} District’s unit average?`,
+                `${parentDist.bnName} জেলার গড় উপজেলা জনসংখ্যার তুলনায় ${uLabelBn}-এর জনসংখ্যা কেমন?`,
+                `How does ${uLabelEn}’s population compare to ${parentDist.name} District’s upazila average?`,
                 popVsAvgAns,
                 [
-                  { bn: 'জেলার গড় ইউনিট জনসংখ্যার চেয়ে বেশি', en: 'Above the district unit average' },
-                  { bn: 'জেলার গড় ইউনিট জনসংখ্যার চেয়ে কম', en: 'Below the district unit average' },
-                  { bn: 'জেলার গড় ইউনিট জনসংখ্যার কাছাকাছি', en: 'Near the district unit average' },
+                  { bn: 'জেলার গড় উপজেলা জনসংখ্যার চেয়ে বেশি', en: 'Above the district upazila average' },
+                  { bn: 'জেলার গড় উপজেলা জনসংখ্যার চেয়ে কম', en: 'Below the district upazila average' },
+                  { bn: 'জেলার গড় উপজেলা জনসংখ্যার কাছাকাছি', en: 'Near the district upazila average' },
                   { bn: 'সমগ্র জেলার জনসংখ্যার সমান (১০০%)', en: 'Equal to 100% of the district population' },
                 ],
                 `${uLabelBn}-এর জনসংখ্যা প্রায় ${formatNum(uPop, 'bn')} জন, আর জেলার গড় প্রায় ${formatNum(Math.round(avgPop), 'bn')} জন।`,
-                `${uLabelEn} has ~${uPop.toLocaleString()} residents vs a district unit average of ~${Math.round(avgPop).toLocaleString()}.`
+                `${uLabelEn} has ~${uPop.toLocaleString()} residents vs a district upazila average of ~${Math.round(avgPop).toLocaleString()}.`
               )
             );
           }
@@ -3067,14 +3039,14 @@ export function generateQuizQuestions(
             nextId('u-nbrcnt'),
             1,
             'geography_borders',
-            `${uLabelBn}-এর সীমান্তে সরাসরি পার্শ্ববর্তী কয়টি উপজেলা বা থানা রয়েছে?`,
-            `How many bordering upazilas or thanas surround ${uLabelEn}?`,
+            `${uLabelBn}-এর সীমান্তে সরাসরি পার্শ্ববর্তী কয়টি উপজেলা রয়েছে?`,
+            `How many bordering upazilas surround ${uLabelEn}?`,
             { bn: `${formatNum(uNbrs.length, 'bn')}টি`, en: `${uNbrs.length}` },
             [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
               .filter((n) => n !== uNbrs.length)
               .map((n) => ({ bn: `${formatNum(n, 'bn')}টি`, en: `${n}` })),
-            `${uLabelBn}-এর স্থলসীমান্তে ${formatNum(uNbrs.length, 'bn')}টি পার্শ্ববর্তী উপজেলা/থানা রয়েছে।`,
-            `${uLabelEn} borders ${uNbrs.length} adjacent upazilas/thanas.`
+            `${uLabelBn}-এর স্থলসীমান্তে ${formatNum(uNbrs.length, 'bn')}টি পার্শ্ববর্তী উপজেলা রয়েছে।`,
+            `${uLabelEn} borders ${uNbrs.length} adjacent upazilas.`
           )
         );
 
@@ -3149,14 +3121,14 @@ export function generateQuizQuestions(
         const nbrPromptsBn = [
           `নিচের কোনটি ${uLabelBn}-এর সরাসরি সীমান্তবর্তী (পার্শ্ববর্তী)?`,
           `মানচিত্রে ${uLabelBn}-এর সীমান্তের সাথে সরাসরি যুক্ত এলাকা কোনটি?`,
-          `${uLabelBn}-এর স্থলসীমান্ত স্পর্শ করেছে নিচের কোন উপজেলা বা থানা?`,
-          `নিচের কোন প্রশাসনিক ইউনিটের সাথে ${uLabelBn}-এর সরাসরি সীমানা রয়েছে?`,
+          `${uLabelBn}-এর স্থলসীমান্ত স্পর্শ করেছে নিচের কোন উপজেলা?`,
+          `নিচের কোন উপজেলার সাথে ${uLabelBn}-এর সরাসরি সীমানা রয়েছে?`,
         ];
         const nbrPromptsEn = [
           `Which of the following directly borders ${uLabelEn}?`,
-          `On the map, which adjacent unit shares a direct border with ${uLabelEn}?`,
-          `Which upazila or thana touches the boundary of ${uLabelEn}?`,
-          `Which neighboring administrative unit shares a boundary line with ${uLabelEn}?`,
+          `On the map, which adjacent upazila shares a direct border with ${uLabelEn}?`,
+          `Which upazila touches the boundary of ${uLabelEn}?`,
+          `Which neighboring upazila shares a boundary line with ${uLabelEn}?`,
         ];
         shuffleArray(uNbrs)
           .slice(0, 4)
@@ -3489,32 +3461,6 @@ export function generateQuizQuestions(
           )
         );
 
-        pushQ(
-          buildQuestion(
-            nextId('u-metro-chk'),
-            1,
-            'heritage_facts',
-            `${uLabelBn} কি সিটি কর্পোরেশনের মহানগর থানাভুক্ত এলাকা?`,
-            `Is ${uLabelEn} classified as a metropolitan City Corporation thana?`,
-            uDetail.isUrbanThana
-              ? { bn: 'হ্যাঁ, এটি মহানগর থানাভুক্ত নগর এলাকা', en: 'Yes, it is a metropolitan city thana' }
-              : { bn: 'না, এটি মহানগর থানা নয় — স্বতন্ত্র উপজেলা', en: 'No, it is a regular upazila rather than an urban thana' },
-            [
-              uDetail.isUrbanThana
-                ? { bn: 'না, এটি মহানগর থানা নয় — স্বতন্ত্র উপজেলা', en: 'No, it is a regular upazila rather than an urban thana' }
-                : { bn: 'হ্যাঁ, এটি মহানগর থানাভুক্ত নগর এলাকা', en: 'Yes, it is a metropolitan city thana' },
-              { bn: 'এটি শুধুমাত্র একটি স্থলবন্দর শুল্ক অঞ্চল', en: 'It is exclusively an uninhabited land-port enclave' },
-              { bn: 'এটি পার্বত্য বন্যপ্রাণী অভয়ারণ্য মাত্র', en: 'It is strictly a mountainous wildlife sanctuary only' },
-            ],
-            uDetail.isUrbanThana
-              ? `${uLabelBn} একটি মহানগর থানা এলাকা।`
-              : `${uLabelBn} মহানগর থানা নয়, এটি একটি উপজেলা।`,
-            uDetail.isUrbanThana
-              ? `${uLabelEn} is a metropolitan urban thana.`
-              : `${uLabelEn} is a regular upazila.`
-          )
-        );
-
         // 14. Extra Unique Direct Boundary, River-Basin & Home-District Context Questions for u
         const sameDistNbrCount = uNbrs.filter((nu) => nu.districtId === u.districtId).length;
         pushQ(
@@ -3523,13 +3469,13 @@ export function generateQuizQuestions(
             1,
             'geography_borders',
             `${uLabelBn}-এর সীমান্তবর্তী এলাকার মধ্যে কয়টি নিজ জেলা (${parentDist.bnName})-এর ভেতরে অবস্থিত?`,
-            `How many bordering units around ${uLabelEn} belong to the same district (${parentDist.name})?`,
+            `How many bordering upazilas around ${uLabelEn} belong to the same district (${parentDist.name})?`,
             { bn: `${formatNum(sameDistNbrCount, 'bn')}টি`, en: `${sameDistNbrCount}` },
             [0, 1, 2, 3, 4, 5, 6, 7, 8]
               .filter((n) => n !== sameDistNbrCount)
               .map((n) => ({ bn: `${formatNum(n, 'bn')}টি`, en: `${n}` })),
-            `${uLabelBn}-এর স্থলসীমান্তে নিজ জেলার ${formatNum(sameDistNbrCount, 'bn')}টি উপজেলা/থানা রয়েছে।`,
-            `${sameDistNbrCount} bordering unit(s) around ${uLabelEn} lie inside ${parentDist.name} District.`
+            `${uLabelBn}-এর স্থলসীমান্তে নিজ জেলার ${formatNum(sameDistNbrCount, 'bn')}টি উপজেলা রয়েছে।`,
+            `${sameDistNbrCount} bordering upazila(s) around ${uLabelEn} lie inside ${parentDist.name} District.`
           )
         );
 
@@ -3645,14 +3591,14 @@ export function generateQuizQuestions(
             nextId('u-dist-ucnt'),
             1,
             'geography_borders',
-            `${uLabelBn} যে জেলায় অবস্থিত (${parentDist.bnName}), সেই জেলায় মোট কয়টি উপজেলা ও থানা রয়েছে?`,
-            `How many upazilas & thanas in total are in ${uLabelEn}’s district (${parentDist.name})?`,
+            `${uLabelBn} যে জেলায় অবস্থিত (${parentDist.bnName}), সেই জেলায় মোট কয়টি উপজেলা রয়েছে?`,
+            `How many upazilas in total are in ${uLabelEn}’s district (${parentDist.name})?`,
             { bn: `${formatNum(distUpazilas.length, 'bn')}টি`, en: `${distUpazilas.length}` },
-            [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+            [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 18]
               .filter((n) => n !== distUpazilas.length)
               .map((n) => ({ bn: `${formatNum(n, 'bn')}টি`, en: `${n}` })),
-            `${uLabelBn} ${parentDist.bnName} জেলার ${formatNum(distUpazilas.length, 'bn')}টি প্রশাসনিক ইউনিটের একটি।`,
-            `${uLabelEn} is one of ${distUpazilas.length} units in ${parentDist.name} District.`
+            `${uLabelBn} ${parentDist.bnName} জেলার ${formatNum(distUpazilas.length, 'bn')}টি উপজেলার একটি।`,
+            `${uLabelEn} is one of ${distUpazilas.length} upazilas in ${parentDist.name} District.`
           )
         );
 
