@@ -1706,7 +1706,7 @@ export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
             </div>
             <div className="flex flex-col justify-between">
               <div className="text-xs text-slate-500 dark:text-slate-400">
-                {lang === 'bn' ? 'প্রধান নদ-নদী' : 'Major Rivers'}
+                {lang === 'bn' ? 'প্রবাহিত নদী (৩০টির মধ্যে)' : 'Rivers (of 30)'}
               </div>
               <div className="font-mono-tabular text-sm font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
                 {formatNum(upazilaRivers.length, lang)}
@@ -2191,7 +2191,7 @@ export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
         </div>
 
         {/* Key Numeric Stats Grid (Aligned Tabular Numerals) */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-3 pt-4 border-t border-slate-200 dark:border-slate-800">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-3 pt-4 border-t border-slate-200 dark:border-slate-800">
           <div className="flex flex-col justify-between">
             <div className="text-xs text-slate-500 dark:text-slate-400">
               {lang === 'bn' ? 'আয়তন' : 'Area'}
@@ -2218,10 +2218,26 @@ export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
           </div>
           <div className="flex flex-col justify-between">
             <div className="text-xs text-slate-500 dark:text-slate-400">
+              {lang === 'bn' ? 'পার্শ্ববর্তী জেলা' : 'Neighbors'}
+            </div>
+            <div className="font-mono-tabular text-sm font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
+              {formatNum(selectedDistrict.neighbors.length, lang)}
+            </div>
+          </div>
+          <div className="flex flex-col justify-between">
+            <div className="text-xs text-slate-500 dark:text-slate-400">
               {lang === 'bn' ? 'প্রতিষ্ঠা' : 'Founded'}
             </div>
             <div className="font-mono-tabular text-sm font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
               {lang === 'bn' ? toBnDigits(detail.established) : detail.established}
+            </div>
+          </div>
+          <div className="flex flex-col justify-between">
+            <div className="text-xs text-slate-500 dark:text-slate-400">
+              {lang === 'bn' ? 'প্রবাহিত নদী (৩০টির মধ্যে)' : 'Rivers (of 30)'}
+            </div>
+            <div className="font-mono-tabular text-sm font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
+              {formatNum(districtRivers.length, lang)}
             </div>
           </div>
         </div>
@@ -2792,7 +2808,7 @@ export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
             </div>
             <div className="flex flex-col justify-between">
               <div className="text-xs text-slate-500 dark:text-slate-400">
-                {lang === 'bn' ? 'প্রধান নদ-নদী' : 'Major Rivers'}
+                {lang === 'bn' ? 'প্রবাহিত নদী (৩০টির মধ্যে)' : 'Rivers (of 30)'}
               </div>
               <div className="font-mono-tabular text-sm font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
                 {formatNum(divRivers.length, lang)}

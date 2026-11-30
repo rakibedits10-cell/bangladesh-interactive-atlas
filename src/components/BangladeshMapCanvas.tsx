@@ -3130,8 +3130,8 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
                     {!conquestMode && (
                       <div className="text-xs text-slate-600 dark:text-slate-300 mt-1">
                         {lang === 'bn'
-                          ? `পার্শ্ববর্তী ${formatNum(selectedUpazila.neighbors.length, lang)}টি উপজেলা · প্রধান নদী ${formatNum(selectedUpazila.rivers.length, lang)}টি`
-                          : `${selectedUpazila.neighbors.length} bordering upazilas · ${selectedUpazila.rivers.length} major rivers`}
+                          ? `পার্শ্ববর্তী ${formatNum(selectedUpazila.neighbors.length, lang)}টি উপজেলা · প্রবাহিত নদী ${formatNum(selectedUpazila.rivers.length, lang)}/৩০টি`
+                          : `${selectedUpazila.neighbors.length} bordering upazilas · ${selectedUpazila.rivers.length}/30 flowing rivers`}
                       </div>
                     )}
                   </div>
@@ -3154,8 +3154,8 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
                     {!conquestMode && (
                       <div className="text-xs text-slate-600 dark:text-slate-300 mt-1">
                         {lang === 'bn'
-                          ? `পার্শ্ববর্তী ${formatNum(selectedDistrict.neighbors.length, lang)}টি জেলা · প্রধান নদী ${formatNum(activeRivers.length, lang)}টি`
-                          : `${selectedDistrict.neighbors.length} bordering districts · ${activeRivers.length} major rivers`}
+                          ? `পার্শ্ববর্তী ${formatNum(selectedDistrict.neighbors.length, lang)}টি জেলা · প্রবাহিত নদী ${formatNum(activeRivers.length, lang)}/৩০টি`
+                          : `${selectedDistrict.neighbors.length} bordering districts · ${activeRivers.length}/30 flowing rivers`}
                       </div>
                     )}
                   </div>
@@ -3183,10 +3183,10 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
                         ? `${formatNum(selectedDivisionStats?.districts || 0, lang)} জেলা · ${formatNum(
                             selectedDivisionStats?.upazilas || 0,
                             lang
-                          )} উপজেলা · প্রধান নদী ${formatNum(activeRivers.length, lang)}টি`
+                          )} উপজেলা · প্রবাহিত নদী ${formatNum(activeRivers.length, lang)}/৩০টি`
                         : `${selectedDivisionStats?.districts || 0} districts · ${
                             selectedDivisionStats?.upazilas || 0
-                          } upazilas · ${activeRivers.length} major rivers`}
+                          } upazilas · ${activeRivers.length}/30 flowing rivers`}
                     </div>
                   </div>
                 ) : (
