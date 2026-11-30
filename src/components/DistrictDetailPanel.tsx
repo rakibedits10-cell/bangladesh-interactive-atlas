@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  Building2,
   Compass,
   Info,
   MapPin,
@@ -19,6 +20,10 @@ import {
 } from '../data/bdDistrictDetails';
 import { RIVER_DETAILS } from '../data/bdRiverDetails';
 import { getUpazilaDetail } from '../data/bdUpazilaDetails';
+import {
+  getCityCorpDetail,
+  TOTAL_BD_CITY_CORPORATIONS,
+} from '../data/bdCityCorpDetails';
 import { formatNum, toBnDigits } from '../utils/format';
 import type {
   GeoCityCorporation,
@@ -38,6 +43,7 @@ interface DistrictDetailPanelProps {
   rivers: GeoRiver[];
   selectedDistrictId: string | null;
   selectedUpazilaId: string | null;
+  selectedCityCorpId?: string | null;
   selectedDivisionId: string | null;
   appliedDirections: Exclude<DirectionZone, 'all'>[];
   appliedRiverIds: string[];
@@ -46,6 +52,7 @@ interface DistrictDetailPanelProps {
   theme: Theme;
   onSelectDistrict: (id: string | null) => void;
   onSelectUpazila: (id: string | null) => void;
+  onSelectCityCorp?: (id: string | null) => void;
   onSelectDivision: (divisionId: string | null) => void;
   onInspectRiver: (riverId: string | null) => void;
   onClearFilters: () => void;
@@ -59,6 +66,7 @@ export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
   rivers,
   selectedDistrictId,
   selectedUpazilaId,
+  selectedCityCorpId = null,
   selectedDivisionId,
   appliedDirections,
   appliedRiverIds,
@@ -67,6 +75,7 @@ export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
   theme,
   onSelectDistrict,
   onSelectUpazila,
+  onSelectCityCorp,
   onSelectDivision,
   onInspectRiver,
   onClearFilters,
@@ -81,6 +90,10 @@ export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
     () => new Map(upazilas.map((u) => [u.id, u])),
     [upazilas]
   );
+  const cityCorpMap = useMemo(
+    () => new Map(cityCorporations.map((c) => [c.id, c])),
+    [cityCorporations]
+  );
   const divisionMap = useMemo(
     () => new Map(divisions.map((div) => [div.id, div])),
     [divisions]
@@ -92,6 +105,8 @@ export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
 
   const selectedDistrict = selectedDistrictId ? districtMap.get(selectedDistrictId) || null : null;
   const selectedUpazila = selectedUpazilaId ? upazilaMap.get(selectedUpazilaId) || null : null;
+  const selectedCityCorp = selectedCityCorpId ? cityCorpMap.get(selectedCityCorpId) || null : null;
+  const cityCorpDetail = selectedCityCorp ? getCityCorpDetail(selectedCityCorp.id) : null;
   const selectedDivision = selectedDivisionId ? divisionMap.get(selectedDivisionId) || null : null;
   const detail = selectedDistrict ? DISTRICT_DETAILS[selectedDistrict.id] : null;
   const division = selectedDistrict ? DIVISION_META[selectedDistrict.divisionId] : null;
@@ -100,6 +115,7 @@ export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
   const [divUpazilaSearch, setDivUpazilaSearch] = useState<string>('');
   const [hoveredLocalUpazilaId, setHoveredLocalUpazilaId] = useState<string | null>(null);
   const [hoveredLocalDistrictId, setHoveredLocalDistrictId] = useState<string | null>(null);
+  const [hoveredLocalCityCorpId, setHoveredLocalCityCorpId] = useState<string | null>(null);
 
   useEffect(() => {
     setDivUpazilaSearch('');
@@ -131,6 +147,7 @@ export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
     !inspectedRiver &&
     !selectedDistrict &&
     !selectedUpazila &&
+    !selectedCityCorp &&
     !selectedDivision &&
     appliedDirections.length === 0 &&
     appliedRiverIds.length === 1
@@ -146,6 +163,32 @@ export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
   }
 
   const baseLocalBox = useMemo<LocalBox>(() => {
+    if (selectedCityCorp && cityCorpDetail) {
+      const adjUpzs = cityCorpDetail.adjacentUpazilaIds
+        .map((uid) => upazilaMap.get(uid))
+        .filter((u): u is GeoUpazila => Boolean(u));
+      let minX = selectedCityCorp.bbox[0];
+      let minY = selectedCityCorp.bbox[1];
+      let maxX = selectedCityCorp.bbox[2];
+      let maxY = selectedCityCorp.bbox[3];
+      for (const u of adjUpzs) {
+        const [bx0, by0, bx1, by1] = u.bbox;
+        if (bx0 < minX) minX = bx0;
+        if (by0 < minY) minY = by0;
+        if (bx1 > maxX) maxX = bx1;
+        if (by1 > maxY) maxY = by1;
+      }
+      const spanX = maxX - minX;
+      const spanY = maxY - minY;
+      const pad = Math.max(5, Math.min(20, Math.max(spanX, spanY) * 0.2));
+      return {
+        x: minX - pad,
+        y: minY - pad,
+        w: Math.max(24, spanX + pad * 2),
+        h: Math.max(20, spanY + pad * 2),
+      };
+    }
+
     if (selectedUpazila) {
       const cluster = [
         selectedUpazila,
@@ -227,7 +270,7 @@ export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
     }
 
     return { x: 0, y: 0, w: 800, h: 1000 };
-  }, [selectedUpazila, selectedDistrict, selectedDivisionId, upazilaMap, districtMap, districts]);
+  }, [selectedCityCorp, cityCorpDetail, selectedUpazila, selectedDistrict, selectedDivisionId, upazilaMap, districtMap, districts]);
 
   // Native SVG viewBox zoom & pan for close-up maps
   const [localCam, setLocalCam] = useState<{ zoom: number; vx: number; vy: number }>({
@@ -279,6 +322,7 @@ export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
     setLocalCam({ zoom: 1, vx: baseLocalBox.x, vy: baseLocalBox.y });
     setHoveredLocalUpazilaId(null);
     setHoveredLocalDistrictId(null);
+    setHoveredLocalCityCorpId(null);
   }, [baseLocalBox]);
 
   const clampLocalCam = (z: number, vx: number, vy: number, box: LocalBox) => {
@@ -358,7 +402,7 @@ export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
       el.removeEventListener('touchstart', onTouchStartNative);
       el.removeEventListener('touchmove', onTouchMoveNative);
     };
-  }, [selectedDistrictId, selectedUpazilaId, selectedDivisionId]);
+  }, [selectedDistrictId, selectedUpazilaId, selectedCityCorpId, selectedDivisionId]);
 
   const localViewBoxStr = `${localCam.vx.toFixed(2)} ${localCam.vy.toFixed(2)} ${(
     baseLocalBox.w / localCam.zoom
@@ -422,6 +466,7 @@ export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
       localDragRef.current = null;
       setHoveredLocalUpazilaId(null);
       setHoveredLocalDistrictId(null);
+      setHoveredLocalCityCorpId(null);
     },
     onTouchStart: (e: React.TouchEvent<HTMLDivElement>) => {
       if (!localBoxRef.current) return;
@@ -531,6 +576,7 @@ export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
     const showMultiRiverSwitcher =
       appliedRiverIds.length > 1 &&
       !selectedUpazila &&
+      !selectedCityCorp &&
       !selectedDistrict &&
       !selectedDivision;
     const switcherRivers = showMultiRiverSwitcher
@@ -555,7 +601,11 @@ export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>
-              {selectedUpazila
+              {selectedCityCorp
+                ? lang === 'bn'
+                  ? `${selectedCityCorp.bnName}-এ ফিরুন`
+                  : `Back to ${selectedCityCorp.name}`
+                : selectedUpazila
                 ? lang === 'bn'
                   ? `${selectedUpazila.bnName} উপজেলায় ফিরুন`
                   : `Back to ${selectedUpazila.name}`
@@ -576,10 +626,15 @@ export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
                 : 'Back to Map'}
             </span>
           </button>
-          {(selectedDistrict || selectedUpazila || selectedDivision || appliedRiverIds.length > 0) && (
+          {(selectedDistrict ||
+            selectedUpazila ||
+            selectedCityCorp ||
+            selectedDivision ||
+            appliedRiverIds.length > 0) && (
             <button
               type="button"
               onClick={() => {
+                onSelectCityCorp?.(null);
                 onSelectUpazila(null);
                 onSelectDistrict(null);
                 onSelectDivision(null);
@@ -734,6 +789,555 @@ export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
         )}
       </aside>
     );
+  }
+
+  // VIEW 1B: Special City Corporation Metropolitan Dossier (Distinct from Upazilas)
+  if (selectedCityCorp && cityCorpDetail) {
+    const parentDist = districtMap.get(selectedCityCorp.districtId);
+    const parentDiv = divisionMap.get(selectedCityCorp.divisionId);
+    const divMeta = DIVISION_META[selectedCityCorp.divisionId];
+
+    if (parentDist && parentDiv) {
+      const ccAdjacentSet = new Set(cityCorpDetail.adjacentUpazilaIds);
+      const adjacentUpazilas = cityCorpDetail.adjacentUpazilaIds
+        .map((uid) => upazilaMap.get(uid))
+        .filter((u): u is GeoUpazila => Boolean(u));
+      const ccRivers = cityCorpDetail.riverIds
+        .map((rid) => riverMap.get(rid))
+        .filter((r): r is GeoRiver => Boolean(r));
+      const localScale = baseLocalBox.w / 240;
+
+      return (
+        <aside className="bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-900/70 rounded-xl p-5 sm:p-6 flex flex-col gap-5 transition-colors">
+          {/* Top Navigation */}
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => onSelectDistrict(parentDist.id)}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>
+                {lang === 'bn'
+                  ? `${parentDist.bnName} জেলায় ফিরুন`
+                  : `Back to ${parentDist.name} District`}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                onSelectCityCorp?.(null);
+                onSelectUpazila(null);
+                onSelectDistrict(null);
+              }}
+              className="text-xs font-medium text-indigo-700 dark:text-indigo-400 hover:underline whitespace-nowrap"
+            >
+              {lang === 'bn' ? 'পূর্ণ মানচিত্র' : 'Full Map'}
+            </button>
+          </div>
+
+          {/* Metropolitan Status Strip + Title */}
+          <div>
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-[11px] font-semibold text-indigo-800 dark:text-indigo-200 mb-2">
+              <Building2 className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+              <span>
+                {lang === 'bn'
+                  ? `মেট্রোপলিটন সিটি কর্পোরেশন (${cityCorpDetail.shortCodeBn}) · উপজেলা নয়`
+                  : `Metropolitan City Corporation (${cityCorpDetail.shortCodeEn}) · Not an Upazila`}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+              <button
+                type="button"
+                onClick={() => onSelectDivision(parentDiv.id)}
+                className="text-indigo-700 dark:text-indigo-400 hover:underline font-medium"
+              >
+                {lang === 'bn' ? `${divMeta?.bnName} বিভাগ` : `${divMeta?.name} Division`}
+              </button>
+              <span aria-hidden="true">·</span>
+              <button
+                type="button"
+                onClick={() => onSelectDistrict(parentDist.id)}
+                className="text-indigo-700 dark:text-indigo-400 hover:underline font-medium"
+              >
+                {lang === 'bn' ? `${parentDist.bnName} জেলা` : `${parentDist.name} District`}
+              </button>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono-tabular">
+                {lang === 'bn'
+                  ? `পৌর প্রতিষ্ঠা ${toBnDigits(cityCorpDetail.founded)}`
+                  : `Est. ${cityCorpDetail.founded}`}
+              </span>
+            </div>
+
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white mt-1.5 tracking-tight">
+              {lang === 'bn' ? cityCorpDetail.officialNameBn : cityCorpDetail.officialNameEn}
+            </h2>
+            <p className="text-sm text-indigo-700 dark:text-indigo-300 font-medium mt-0.5">
+              {lang === 'bn' ? cityCorpDetail.corporationsBn : cityCorpDetail.corporationsEn}
+            </p>
+          </div>
+
+          {/* Dedicated Close-Up Metropolitan Map */}
+          <div className="rounded-lg border border-indigo-200/90 dark:border-indigo-900/70 bg-[#F4F8FA] dark:bg-[#0B1220] overflow-hidden">
+            <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-slate-200 dark:border-slate-800 bg-white/85 dark:bg-slate-900/85 text-xs">
+              <span className="font-medium text-slate-700 dark:text-slate-200 truncate">
+                {hoveredLocalUpazilaId
+                  ? (() => {
+                      const hu = upazilaMap.get(hoveredLocalUpazilaId);
+                      return hu
+                        ? lang === 'bn'
+                          ? `পার্শ্ববর্তী উপজেলা: ${hu.bnName} (${hu.name})`
+                          : `Bordering Upazila: ${hu.name}`
+                        : '';
+                    })()
+                  : lang === 'bn'
+                  ? `${selectedCityCorp.bnName} ও পার্শ্ববর্তী উপজেলাসমূহ`
+                  : `${selectedCityCorp.name} & Adjacent Upazilas`}
+              </span>
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => zoomLocalCenter(1 / 1.4)}
+                  disabled={localZoom <= 1.01}
+                  aria-label={lang === 'bn' ? 'জুম কমান' : 'Zoom out'}
+                  className="w-7 h-7 flex items-center justify-center rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 disabled:opacity-40"
+                >
+                  <ZoomOut className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => zoomLocalCenter(1.45)}
+                  disabled={localZoom >= 6}
+                  aria-label={lang === 'bn' ? 'জুম বাড়ান' : 'Zoom in'}
+                  className="w-7 h-7 flex items-center justify-center rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 disabled:opacity-40"
+                >
+                  <ZoomIn className="w-3.5 h-3.5" />
+                </button>
+                {localZoom > 1.01 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLocalCam({ zoom: 1, vx: baseLocalBox.x, vy: baseLocalBox.y })
+                    }
+                    aria-label={lang === 'bn' ? 'রিসেট' : 'Reset'}
+                    className="w-7 h-7 flex items-center justify-center rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div
+              ref={localBoxRef}
+              {...closeUpMapBoxHandlers}
+              className={`overflow-hidden select-none ${
+                localZoom > 1.01 ? 'touch-none cursor-grab active:cursor-grabbing' : 'touch-pan-y'
+              }`}
+            >
+              <svg
+                viewBox={localViewBoxStr}
+                preserveAspectRatio="xMidYMid meet"
+                className="w-full h-56 sm:h-60 block"
+                role="img"
+                aria-label={
+                  lang === 'bn'
+                    ? `${selectedCityCorp.bnName} ও পার্শ্ববর্তী উপজেলার মানচিত্র`
+                    : `Close-up map of ${selectedCityCorp.name} and adjacent upazilas`
+                }
+              >
+                {upazilas.map((u) => {
+                  const isAdj = ccAdjacentSet.has(u.id);
+                  if (
+                    !isAdj &&
+                    Math.abs(u.cx - selectedCityCorp.cx) > baseLocalBox.w * 1.15
+                  ) {
+                    return null;
+                  }
+                  const fill = isAdj
+                    ? isDark
+                      ? '#78350F'
+                      : '#FDE68A'
+                    : isDark
+                    ? '#141D2E'
+                    : '#E2E8F0';
+                  const stroke = isAdj
+                    ? isDark
+                      ? '#F59E0B'
+                      : '#B45309'
+                    : isDark
+                    ? '#334155'
+                    : '#CBD5E1';
+                  return (
+                    <path
+                      key={`local-cc-u-${u.id}`}
+                      d={u.path}
+                      fill={fill}
+                      stroke={stroke}
+                      strokeWidth={((isAdj ? 1.15 : 0.6) * localScale) / Math.sqrt(localZoom)}
+                      strokeLinejoin="round"
+                      opacity={isAdj ? 1 : 0.45}
+                      className={isAdj ? 'cursor-pointer hover:opacity-90' : ''}
+                      onMouseEnter={() => {
+                        if (isAdj) setHoveredLocalUpazilaId(u.id);
+                      }}
+                      onMouseLeave={() => {
+                        setHoveredLocalUpazilaId((prev) => (prev === u.id ? null : prev));
+                      }}
+                      onClick={() => {
+                        if (localDragRef.current?.moved || localTouchRef.current.moved) return;
+                        if (isAdj) onSelectUpazila(u.id);
+                      }}
+                    />
+                  );
+                })}
+
+                <path
+                  d={selectedCityCorp.path}
+                  fill={isDark ? '#4F46E5' : '#4338CA'}
+                  stroke={isDark ? '#C7D2FE' : '#1E1B4B'}
+                  strokeWidth={(1.9 * localScale) / Math.sqrt(localZoom)}
+                  strokeLinejoin="round"
+                />
+
+                {ccRivers.map((r) => (
+                  <g key={`local-cc-river-${r.id}`} className="pointer-events-none">
+                    <path
+                      d={r.path}
+                      fill="none"
+                      stroke={isDark ? '#0B1220' : '#FFFFFF'}
+                      strokeWidth={3.2 * localScale}
+                      strokeLinecap="round"
+                      strokeOpacity={0.85}
+                    />
+                    <path
+                      d={r.path}
+                      fill="none"
+                      stroke={isDark ? '#38BDF8' : '#0284C7'}
+                      strokeWidth={1.8 * localScale}
+                      strokeLinecap="round"
+                    />
+                  </g>
+                ))}
+
+                {(() => {
+                  const placedBoxes: [number, number, number, number][] = [];
+                  const zScale = Math.pow(localZoom, 0.72);
+                  const ccFs = (9.2 * localScale) / zScale;
+                  const ccText = lang === 'bn' ? selectedCityCorp.bnName : selectedCityCorp.name;
+                  const ccHw = (ccText.length * ccFs * 0.56 + ccFs * 0.7) / 2;
+                  const ccHh = (ccFs * 1.42) / 2;
+                  placedBoxes.push([
+                    selectedCityCorp.cx - ccHw,
+                    selectedCityCorp.cy - ccHh,
+                    selectedCityCorp.cx + ccHw,
+                    selectedCityCorp.cy + ccHh,
+                  ]);
+
+                  return (
+                    <>
+                      {adjacentUpazilas
+                        .slice()
+                        .sort((a, b) => b.areaKm2 - a.areaKm2)
+                        .map((u) => {
+                          const fs = (6.9 * localScale) / zScale;
+                          const text = lang === 'bn' ? u.bnName : u.name;
+                          const hw = (text.length * fs * 0.56 + fs * 0.7) / 2;
+                          const hh = (fs * 1.42) / 2;
+                          const box: [number, number, number, number] = [
+                            u.cx - hw,
+                            u.cy - hh,
+                            u.cx + hw,
+                            u.cy + hh,
+                          ];
+                          const collides = placedBoxes.some(
+                            (b) => b[0] < box[2] && b[2] > box[0] && b[1] < box[3] && b[3] > box[1]
+                          );
+                          if (collides) return null;
+                          placedBoxes.push(box);
+                          return (
+                            <text
+                              key={`local-cc-adj-lbl-${u.id}`}
+                              x={u.cx}
+                              y={u.cy}
+                              textAnchor="middle"
+                              dominantBaseline="central"
+                              fontSize={fs}
+                              fontWeight="600"
+                              fill={isDark ? '#FDE68A' : '#78350F'}
+                              stroke={isDark ? '#451A03' : '#FFFFFF'}
+                              strokeWidth={(2.0 * localScale) / zScale}
+                              style={{ paintOrder: 'stroke' }}
+                              className="pointer-events-none select-none"
+                            >
+                              {text}
+                            </text>
+                          );
+                        })}
+                      <text
+                        x={selectedCityCorp.cx}
+                        y={selectedCityCorp.cy}
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        fontSize={ccFs}
+                        fontWeight="700"
+                        fill="#FFFFFF"
+                        stroke="#312E81"
+                        strokeWidth={(2.3 * localScale) / zScale}
+                        style={{ paintOrder: 'stroke' }}
+                        className="pointer-events-none select-none"
+                      >
+                        {ccText}
+                      </text>
+                    </>
+                  );
+                })()}
+              </svg>
+            </div>
+          </div>
+
+          {/* Key Metropolitan Stats Grid */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-3 pt-4 border-t border-slate-200 dark:border-slate-800">
+            <div className="flex flex-col justify-between">
+              <div className="text-xs text-slate-500 dark:text-slate-400">
+                {lang === 'bn' ? 'নগর আয়তন' : 'Metro Area'}
+              </div>
+              <div className="font-mono-tabular text-sm font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
+                {formatNum(cityCorpDetail.areaKm2, lang)} {lang === 'bn' ? 'কিমি²' : 'km²'}
+              </div>
+            </div>
+            <div className="flex flex-col justify-between">
+              <div className="text-xs text-slate-500 dark:text-slate-400">
+                {lang === 'bn' ? 'জনসংখ্যা (২০২২)' : 'Population (2022)'}
+              </div>
+              <div className="font-mono-tabular text-sm font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
+                {formatNum(cityCorpDetail.population, lang)}
+              </div>
+            </div>
+            <div className="flex flex-col justify-between">
+              <div className="text-xs text-slate-500 dark:text-slate-400">
+                {lang === 'bn' ? 'সাধারণ ওয়ার্ড' : 'General Wards'}
+              </div>
+              <div className="font-mono-tabular text-sm font-semibold text-indigo-700 dark:text-indigo-300 mt-0.5">
+                {formatNum(cityCorpDetail.wards, lang)} {lang === 'bn' ? 'টি' : ''}
+              </div>
+            </div>
+            <div className="flex flex-col justify-between">
+              <div className="text-xs text-slate-500 dark:text-slate-400">
+                {lang === 'bn' ? 'মহানগর থানা' : 'Metro Thanas'}
+              </div>
+              <div className="font-mono-tabular text-sm font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
+                {formatNum(cityCorpDetail.thanasCount, lang)} {lang === 'bn' ? 'টি' : ''}
+              </div>
+            </div>
+            <div className="flex flex-col justify-between">
+              <div className="text-xs text-slate-500 dark:text-slate-400">
+                {lang === 'bn' ? 'আঞ্চলিক জোন' : 'Metro Zones'}
+              </div>
+              <div className="font-mono-tabular text-sm font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
+                {formatNum(cityCorpDetail.zonesCount, lang)} {lang === 'bn' ? 'টি' : ''}
+              </div>
+            </div>
+            <div className="flex flex-col justify-between">
+              <div className="text-xs text-slate-500 dark:text-slate-400">
+                {lang === 'bn' ? 'কর্পোরেশন প্রতিষ্ঠা' : 'Corp. Elevated'}
+              </div>
+              <div className="font-mono-tabular text-sm font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
+                {lang === 'bn' ? toBnDigits(cityCorpDetail.cityCorpYear) : cityCorpDetail.cityCorpYear}
+              </div>
+            </div>
+          </div>
+
+          {/* Administrative Clarification Box */}
+          <div className="rounded-lg bg-indigo-50/75 dark:bg-indigo-950/35 border border-indigo-200/80 dark:border-indigo-900/70 px-3.5 py-2.5 text-xs text-indigo-950 dark:text-indigo-200 leading-relaxed">
+            {lang === 'bn'
+              ? `প্রশাসনিক তথ্য: ${parentDist.bnName} জেলার উপজেলাগুলোর পাশাপাশি এই এলাকাটি স্বতন্ত্র সিটি কর্পোরেশন ও মেট্রোপলিটন পুলিশ (থানা) কাঠামোয় পরিচালিত। দেশে মোট ${formatNum(TOTAL_BD_CITY_CORPORATIONS, lang)}টি সিটি কর্পোরেশনের মধ্যে ঢাকা (উত্তর ও দক্ষিণ), চট্টগ্রাম, খুলনা ও রাজশাহী মানচিত্রে স্বতন্ত্র মেট্রোপলিটন অঞ্চল হিসেবে চিহ্নিত।`
+              : `Administrative note: Distinct from ${parentDist.name} District’s upazilas, this zone is governed under City Corporation wards and Metropolitan Police thanas. Of Bangladesh’s ${TOTAL_BD_CITY_CORPORATIONS} City Corporations, Dhaka (North & South), Chattogram, Khulna, and Rajshahi appear as standalone metro polygons on this atlas.`}
+          </div>
+
+          {/* Prominent Metropolitan Thanas / Neighborhoods */}
+          <div className="pt-4 border-t border-slate-200 dark:border-slate-800">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-2.5">
+              {lang === 'bn'
+                ? 'প্রধান মহানগর থানা ও এলাকাসমূহ'
+                : 'Key Metropolitan Thanas & Neighborhoods'}
+            </h3>
+            <div className="flex flex-wrap gap-1.5">
+              {(lang === 'bn' ? cityCorpDetail.keyThanasBn : cityCorpDetail.keyThanasEn).map((th) => (
+                <span
+                  key={th}
+                  className="px-2.5 py-1 rounded-md bg-indigo-50/80 dark:bg-indigo-950/50 border border-indigo-200/80 dark:border-indigo-800/70 text-xs font-medium text-indigo-900 dark:text-indigo-200"
+                >
+                  {th}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          {/* Known For, Summary, Specialties, History & Connectivity */}
+          <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
+            <div>
+              <div className="text-xs font-semibold text-indigo-700 dark:text-indigo-400">
+                {lang === 'bn' ? 'বিখ্যাত যা কিছুর জন্য' : 'Known For'}
+              </div>
+              <p className="text-sm font-medium text-slate-900 dark:text-slate-100 mt-1 leading-relaxed">
+                {lang === 'bn' ? cityCorpDetail.famousForBn : cityCorpDetail.famousForEn}
+              </p>
+              <p className="text-sm text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed">
+                {lang === 'bn' ? cityCorpDetail.summaryBn : cityCorpDetail.summaryEn}
+              </p>
+            </div>
+
+            <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800/80 space-y-2.5 text-sm">
+              <div>
+                <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  {lang === 'bn' ? 'নগর বৈশিষ্ট্য, বাণিজ্য ও ঐতিহ্য' : 'Urban Specialties & Trade'}
+                </div>
+                <p className="text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed">
+                  {lang === 'bn' ? cityCorpDetail.specialtiesBn : cityCorpDetail.specialtiesEn}
+                </p>
+              </div>
+              <div>
+                <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  {lang === 'bn' ? 'ইতিহাস ও অর্থনীতি' : 'History & Economy'}
+                </div>
+                <p className="text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed">
+                  {lang === 'bn' ? cityCorpDetail.historyEconomyBn : cityCorpDetail.historyEconomyEn}
+                </p>
+              </div>
+              <div>
+                <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  {lang === 'bn' ? 'প্রধান যোগাযোগ ব্যবস্থা' : 'Connectivity & Gateways'}
+                </div>
+                <p className="text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed">
+                  {lang === 'bn' ? cityCorpDetail.connectivityBn : cityCorpDetail.connectivityEn}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Interesting Facts */}
+          {(lang === 'bn'
+            ? cityCorpDetail.interestingFactsBn
+            : cityCorpDetail.interestingFactsEn
+          ).length > 0 && (
+            <div className="pt-4 border-t border-slate-200 dark:border-slate-800">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-2.5">
+                {lang === 'bn' ? 'মজার ও গুরুত্বপূর্ণ তথ্য' : 'Interesting Facts'}
+              </h3>
+              <ul className="space-y-2 text-sm text-slate-700 dark:text-slate-300">
+                {(lang === 'bn'
+                  ? cityCorpDetail.interestingFactsBn
+                  : cityCorpDetail.interestingFactsEn
+                ).map((fact) => (
+                  <li key={fact} className="flex items-start gap-2 leading-relaxed">
+                    <Info className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 mt-1 shrink-0" />
+                    <span>{fact}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {/* Bordering Upazilas */}
+          <div className="pt-4 border-t border-slate-200 dark:border-slate-800">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-2.5">
+              {lang === 'bn'
+                ? `পার্শ্ববর্তী উপজেলাসমূহ (${formatNum(adjacentUpazilas.length, lang)})`
+                : `Adjacent Upazilas (${adjacentUpazilas.length})`}
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              {adjacentUpazilas.map((nu) => {
+                const nuDist = districtMap.get(nu.districtId);
+                const isCrossDist = nu.districtId !== selectedCityCorp.districtId;
+                return (
+                  <button
+                    key={nu.id}
+                    type="button"
+                    onClick={() => onSelectUpazila(nu.id)}
+                    className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-slate-50/70 dark:bg-slate-800/45 hover:bg-amber-50/80 dark:hover:bg-amber-950/35 border border-slate-200 dark:border-slate-800 hover:border-amber-400/80 dark:hover:border-amber-600/80 text-xs text-left transition-colors"
+                  >
+                    <span className="flex items-center gap-2 min-w-0 font-medium text-slate-800 dark:text-slate-200">
+                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+                      <span className="truncate">{lang === 'bn' ? nu.bnName : nu.name}</span>
+                    </span>
+                    {isCrossDist && nuDist && (
+                      <span className="text-[11px] text-slate-400 dark:text-slate-500 shrink-0">
+                        {lang === 'bn' ? nuDist.bnName : nuDist.name}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Flowing Rivers */}
+          {ccRivers.length > 0 && (
+            <div className="pt-4 border-t border-slate-200 dark:border-slate-800">
+              <div className="flex items-center justify-between mb-2.5">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  {lang === 'bn'
+                    ? `তীরবর্তী ও প্রবাহিত প্রধান নদী (${formatNum(ccRivers.length, lang)})`
+                    : `Major Rivers (${ccRivers.length})`}
+                </h3>
+                <span className="text-[11px] text-sky-700 dark:text-sky-400 font-medium">
+                  {lang === 'bn' ? 'পূর্ণ গতিপথ দেখতে ক্লিক করুন' : 'Click for full course'}
+                </span>
+              </div>
+              <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+                {ccRivers.map((r) => (
+                  <button
+                    key={r.id}
+                    type="button"
+                    onClick={() => onInspectRiver(r.id)}
+                    className="w-full flex items-center justify-between px-3.5 py-2.5 text-left bg-white dark:bg-slate-900 hover:bg-sky-50/70 dark:hover:bg-sky-950/40 transition-colors"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <Waves className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" />
+                      <div>
+                        <div className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                          {lang === 'bn' ? `${r.bnName} নদী` : `${r.name} River`}
+                        </div>
+                        <div className="text-xs text-slate-500 dark:text-slate-400">
+                          {lang === 'bn'
+                            ? `${formatNum(r.districts.length, lang)}টি জেলার ওপর দিয়ে প্রবাহিত`
+                            : `Flows across ${r.districts.length} districts`}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="font-mono-tabular text-xs text-slate-600 dark:text-slate-300">
+                        ~{formatNum(r.lengthKm, lang)} {lang === 'bn' ? 'কিমি' : 'km'}
+                      </span>
+                      <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Notable Landmarks */}
+          <div className="pt-4 border-t border-slate-200 dark:border-slate-800">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-2.5">
+              {lang === 'bn' ? 'উল্লেখযোগ্য দর্শনীয় স্থান ও স্থাপনা' : 'Notable Landmarks & Institutions'}
+            </h3>
+            <ul className="space-y-1.5 text-sm text-slate-700 dark:text-slate-300">
+              {(lang === 'bn' ? cityCorpDetail.landmarksBn : cityCorpDetail.landmarksEn).map((lm) => (
+                <li key={lm} className="flex items-start gap-2">
+                  <MapPin className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 mt-1 shrink-0" />
+                  <span>{lm}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </aside>
+      );
+    }
   }
 
   // VIEW 2: Selected Upazila Close-up Map & Full Dossier (Full Feature Parity with District)
@@ -910,15 +1514,16 @@ export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
                     <path
                       key={`local-cc-${cc.id}`}
                       d={cc.path}
-                      fill={isDark ? '#141D2E' : '#E2E8F0'}
-                      stroke={isDark ? '#334155' : '#CBD5E1'}
-                      strokeWidth={(0.6 * localScale) / Math.sqrt(localZoom)}
+                      fill={isDark ? '#312E81' : '#E0E7FF'}
+                      stroke={isDark ? '#818CF8' : '#4F46E5'}
+                      strokeWidth={(0.8 * localScale) / Math.sqrt(localZoom)}
                       strokeLinejoin="round"
-                      opacity={0.55}
-                      className="cursor-pointer hover:opacity-80"
+                      opacity={0.85}
+                      className="cursor-pointer hover:opacity-100"
                       onClick={() => {
                         if (localDragRef.current?.moved || localTouchRef.current.moved) return;
-                        onSelectDistrict(cc.districtId);
+                        if (onSelectCityCorp) onSelectCityCorp(cc.id);
+                        else onSelectDistrict(cc.districtId);
                       }}
                     />
                   ))}
@@ -1344,7 +1949,16 @@ export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
         <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-[#F4F8FA] dark:bg-[#0B1220] overflow-hidden">
           <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 text-xs">
             <span className="font-medium text-slate-700 dark:text-slate-200 truncate">
-              {hoveredLocalUpazilaId
+              {hoveredLocalCityCorpId
+                ? (() => {
+                    const hcc = cityCorpMap.get(hoveredLocalCityCorpId);
+                    return hcc
+                      ? lang === 'bn'
+                        ? `সিটি কর্পোরেশন: ${hcc.bnName}`
+                        : `City Corp.: ${hcc.name}`
+                      : '';
+                  })()
+                : hoveredLocalUpazilaId
                 ? (() => {
                     const hu = upazilaMap.get(hoveredLocalUpazilaId);
                     return hu
@@ -1454,21 +2068,44 @@ export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
                 );
               })}
 
-              {/* City Corporation boundary inside Selected District */}
+              {/* Distinct Metropolitan City Corporation inside Selected District */}
               {cityCorporations
                 .filter((cc) => cc.districtId === selectedDistrict.id)
-                .map((cc) => (
-                  <path
-                    key={`local-dist-cc-${cc.id}`}
-                    d={cc.path}
-                    fill="transparent"
-                    stroke={isDark ? '#A7F3D0' : '#ECFDF5'}
-                    strokeWidth={(0.65 * localScale) / Math.sqrt(localZoom)}
-                    strokeOpacity={0.6}
-                    strokeLinejoin="round"
-                    className="pointer-events-none"
-                  />
-                ))}
+                .map((cc) => {
+                  const isHoveredCC = cc.id === hoveredLocalCityCorpId;
+                  return (
+                    <path
+                      key={`local-dist-cc-${cc.id}`}
+                      d={cc.path}
+                      fill={
+                        isHoveredCC
+                          ? isDark
+                            ? '#4F46E5'
+                            : '#4338CA'
+                          : isDark
+                          ? '#3730A3'
+                          : '#C7D2FE'
+                      }
+                      fillOpacity={0.88}
+                      stroke={isDark ? '#C7D2FE' : '#312E81'}
+                      strokeWidth={((isHoveredCC ? 1.25 : 0.85) * localScale) / Math.sqrt(localZoom)}
+                      strokeLinejoin="round"
+                      className="cursor-pointer"
+                      onMouseEnter={() => {
+                        setHoveredLocalUpazilaId(null);
+                        setHoveredLocalCityCorpId(cc.id);
+                      }}
+                      onMouseLeave={() => {
+                        setHoveredLocalCityCorpId((prev) => (prev === cc.id ? null : prev));
+                      }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (localDragRef.current?.moved || localTouchRef.current.moved) return;
+                        onSelectCityCorp?.(cc.id);
+                      }}
+                    />
+                  );
+                })}
 
               {/* Interactive Upazilas inside Selected District */}
               {districtUpazilas.map((u) => {
@@ -1647,6 +2284,51 @@ export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
             </ul>
           </div>
         )}
+
+        {/* Clickable City Corporation Card if District hosts a Metro City Corporation */}
+        {(() => {
+          const distCityCorps = cityCorporations.filter(
+            (cc) => cc.districtId === selectedDistrict.id
+          );
+          if (distCityCorps.length === 0 || !onSelectCityCorp) return null;
+          return (
+            <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2">
+              <div className="text-xs font-semibold text-indigo-700 dark:text-indigo-300">
+                {lang === 'bn'
+                  ? 'স্বতন্ত্র মহানগর এলাকা (উপজেলার বাইরে)'
+                  : 'Standalone Metropolitan Area (Outside Upazilas)'}
+              </div>
+              {distCityCorps.map((cc) => {
+                const det = getCityCorpDetail(cc.id);
+                return (
+                  <button
+                    key={`dist-cc-card-${cc.id}`}
+                    type="button"
+                    onClick={() => onSelectCityCorp(cc.id)}
+                    className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-lg bg-indigo-50/80 dark:bg-indigo-950/45 hover:bg-indigo-100/80 dark:hover:bg-indigo-900/60 border border-indigo-200 dark:border-indigo-800 text-left transition-colors"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Building2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold text-indigo-950 dark:text-indigo-100 truncate">
+                          {lang === 'bn' ? cc.bnName : cc.name}
+                        </div>
+                        {det && (
+                          <div className="text-xs text-indigo-700/90 dark:text-indigo-300/90 truncate">
+                            {lang === 'bn'
+                              ? `${formatNum(det.wards, lang)}টি ওয়ার্ড · ${formatNum(det.thanasCount, lang)}টি নগর থানা · বিস্তারিত দেখুন`
+                              : `${det.wards} wards · ${det.thanasCount} metro thanas · View metro dossier`}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                  </button>
+                );
+              })}
+            </div>
+          );
+        })()}
 
         {/* Upazilas inside Selected District — Clean Minimalist Grid */}
         <div className="pt-4 border-t border-slate-200 dark:border-slate-800">
@@ -2269,7 +2951,7 @@ export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
             })()}
           </div>
 
-          {/* Upazilas & Thanas inside Selected Division */}
+          {/* Upazilas inside Selected Division */}
           {divisionUpazilas.length > 0 && (() => {
             const uq = divUpazilaSearch.trim().toLowerCase();
             const visibleDivUpazilas = uq

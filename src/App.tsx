@@ -13,10 +13,12 @@ import { OfflineIndicator } from './components/OfflineIndicator';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { ConquerBangladeshPage } from './components/ConquerBangladeshPage';
 import { QuizPage } from './components/QuizPage';
+import { trackNavTabClick, type NavTabName } from './utils/analytics';
 import { formatNum } from './utils/format';
 import type {
   BdMapGeoData,
   BdUpazilasGeoData,
+  GeoCityCorporation,
   GeoDistrict,
   GeoDivision,
   GeoUpazila,
@@ -24,8 +26,8 @@ import type {
   Theme,
 } from './types/map';
 
-const mapGeoData = rawGeoData as BdMapGeoData;
-const upazilaGeoData = rawUpazilaGeoData as BdUpazilasGeoData;
+const mapGeoData = rawGeoData as unknown as BdMapGeoData;
+const upazilaGeoData = rawUpazilaGeoData as unknown as BdUpazilasGeoData;
 type ActivePage = 'map' | 'quiz' | 'conquer';
 type RegionOption = Exclude<DirectionZone, 'all'>;
 
@@ -42,6 +44,7 @@ const REGION_OPTIONS: RegionOption[] = [
 ];
 
 type SearchItem =
+  | { type: 'cityCorp'; cityCorp: GeoCityCorporation; district: GeoDistrict | undefined }
   | { type: 'division'; division: GeoDivision }
   | { type: 'district'; district: GeoDistrict }
   | { type: 'upazila'; upazila: GeoUpazila; district: GeoDistrict | undefined };
@@ -59,8 +62,14 @@ export default function App() {
   const [activePage, setActivePage] = useState<ActivePage>('map');
   const [selectedDistrictId, setSelectedDistrictId] = useState<string | null>(null);
   const [selectedUpazilaId, setSelectedUpazilaId] = useState<string | null>(null);
+  const [selectedCityCorpId, setSelectedCityCorpId] = useState<string | null>(null);
   const [selectedDivisionId, setSelectedDivisionId] = useState<string | null>(null);
   const [inspectedRiverId, setInspectedRiverId] = useState<string | null>(null);
+  const [focusBBoxRequest, setFocusBBoxRequest] = useState<{
+    bbox: [number, number, number, number];
+    minZoom: number;
+    nonce: number;
+  } | null>(null);
 
   // Multi-select Region & River Filter states (Draft vs Applied via Done button)
   const [appliedDirections, setAppliedDirections] = useState<RegionOption[]>([]);
@@ -81,6 +90,10 @@ export default function App() {
 
   const districtById = useMemo(
     () => new Map(mapGeoData.districts.map((d) => [d.id, d])),
+    []
+  );
+  const cityCorpById = useMemo(
+    () => new Map((upazilaGeoData.cityCorporations || []).map((cc) => [cc.id, cc])),
     []
   );
   const riverById = useMemo(
@@ -135,6 +148,20 @@ export default function App() {
     if (!q) return [];
     const results: SearchItem[] = [];
 
+    for (const cc of upazilaGeoData.cityCorporations || []) {
+      const parentDist = districtById.get(cc.districtId);
+      if (
+        cc.name.toLowerCase().includes(q) ||
+        cc.bnName.includes(q) ||
+        'city corporation'.includes(q) ||
+        'সিটি কর্পোরেশন'.includes(q) ||
+        (parentDist && (parentDist.name.toLowerCase().includes(q) || parentDist.bnName.includes(q)))
+      ) {
+        results.push({ type: 'cityCorp', cityCorp: cc, district: parentDist });
+      }
+      if (results.length >= 4) break;
+    }
+
     for (const div of mapGeoData.divisions) {
       if (
         div.name.toLowerCase().includes(q) ||
@@ -144,7 +171,7 @@ export default function App() {
       ) {
         results.push({ type: 'division', division: div });
       }
-      if (results.length >= 3) break;
+      if (results.length >= 7) break;
     }
 
     for (const d of mapGeoData.districts) {
@@ -156,7 +183,7 @@ export default function App() {
       ) {
         results.push({ type: 'district', district: d });
       }
-      if (results.length >= 8) break;
+      if (results.length >= 11) break;
     }
 
     for (const u of upazilaGeoData.upazilas) {
@@ -167,7 +194,7 @@ export default function App() {
           district: districtById.get(u.districtId),
         });
       }
-      if (results.length >= 16) break;
+      if (results.length >= 18) break;
     }
 
     return results;
@@ -196,6 +223,7 @@ export default function App() {
   const handleSelectDistrict = (id: string | null) => {
     setSelectedDistrictId(id);
     setSelectedUpazilaId(null);
+    setSelectedCityCorpId(null);
     setInspectedRiverId(null);
     if (id) {
       setSelectedDivisionId(null);
@@ -208,9 +236,27 @@ export default function App() {
   const handleSelectUpazila = (id: string | null) => {
     setSelectedUpazilaId(id);
     setSelectedDistrictId(null);
+    setSelectedCityCorpId(null);
     setInspectedRiverId(null);
     if (id) {
       setSelectedDivisionId(null);
+      scrollToDetailsOnMobile();
+    } else if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      scrollToTop();
+    }
+  };
+
+  const handleSelectCityCorp = (id: string | null) => {
+    setSelectedCityCorpId(id);
+    setSelectedDistrictId(null);
+    setSelectedUpazilaId(null);
+    setInspectedRiverId(null);
+    if (id) {
+      setSelectedDivisionId(null);
+      const cc = cityCorpById.get(id);
+      if (cc) {
+        setFocusBBoxRequest({ bbox: cc.bbox, minZoom: 4.8, nonce: Date.now() });
+      }
       scrollToDetailsOnMobile();
     } else if (typeof window !== 'undefined' && window.innerWidth < 1024) {
       scrollToTop();
@@ -221,6 +267,7 @@ export default function App() {
     setSelectedDivisionId(divId);
     setSelectedDistrictId(null);
     setSelectedUpazilaId(null);
+    setSelectedCityCorpId(null);
     setInspectedRiverId(null);
     setOpenFilterMenu(null);
     if (divId) {
@@ -264,6 +311,7 @@ export default function App() {
     setAppliedDirections(draftDirections);
     setSelectedDistrictId(null);
     setSelectedUpazilaId(null);
+    setSelectedCityCorpId(null);
     setSelectedDivisionId(null);
     setInspectedRiverId(null);
     setOpenFilterMenu(null);
@@ -273,6 +321,7 @@ export default function App() {
     setAppliedRiverIds(draftRiverIds);
     setSelectedDistrictId(null);
     setSelectedUpazilaId(null);
+    setSelectedCityCorpId(null);
     setSelectedDivisionId(null);
     setInspectedRiverId(null);
     setOpenFilterMenu(null);
@@ -284,6 +333,7 @@ export default function App() {
     setAppliedRiverIds([]);
     setDraftRiverIds([]);
     setSelectedDivisionId(null);
+    setSelectedCityCorpId(null);
     setInspectedRiverId(null);
     setOpenFilterMenu(null);
   };
@@ -291,6 +341,7 @@ export default function App() {
   const handleResetView = () => {
     setSelectedDistrictId(null);
     setSelectedUpazilaId(null);
+    setSelectedCityCorpId(null);
     setSelectedDivisionId(null);
     setInspectedRiverId(null);
     setAppliedDirections([]);
@@ -306,9 +357,20 @@ export default function App() {
     scrollToTop();
   };
 
+  const handleNavTabClick = (page: ActivePage) => {
+    const tabMap: Record<ActivePage, NavTabName> = {
+      map: 'map',
+      quiz: 'quiz',
+      conquer: 'conquer_bangladesh',
+    };
+    trackNavTabClick(tabMap[page]);
+    navigateToPage(page);
+  };
+
   const isDetailOpen =
     selectedDistrictId !== null ||
     selectedUpazilaId !== null ||
+    selectedCityCorpId !== null ||
     selectedDivisionId !== null ||
     appliedDirections.length > 0 ||
     appliedRiverIds.length > 0 ||
@@ -697,7 +759,7 @@ export default function App() {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => navigateToPage(item.id)}
+                  onClick={() => handleNavTabClick(item.id)}
                   className={`py-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     isCurrent
                       ? 'text-emerald-700 dark:text-emerald-400 font-semibold underline underline-offset-8 decoration-2'
@@ -760,7 +822,7 @@ export default function App() {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => navigateToPage(item.id)}
+                  onClick={() => handleNavTabClick(item.id)}
                   className={`px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
                     isCurrent
                       ? 'bg-emerald-700 dark:bg-emerald-600 text-white'
@@ -805,10 +867,12 @@ export default function App() {
                 </div>
 
                 <div className="flex items-center gap-2.5 w-full md:w-auto shrink-0">
-                  {/* Unified Division + District + Upazila Search Box */}
+                  {/* Unified Division + District + Upazila + City Corporation Search Box */}
                   <div className="relative flex-1 md:w-80">
                     <label htmlFor="district-search" className="sr-only">
-                      {lang === 'bn' ? 'বিভাগ, জেলা বা উপজেলা খুঁজুন' : 'Search divisions, districts or upazilas'}
+                      {lang === 'bn'
+                        ? 'বিভাগ, জেলা, উপজেলা বা সিটি কর্পোরেশন খুঁজুন'
+                        : 'Search divisions, districts, upazilas or city corporations'}
                     </label>
                     <div className="relative">
                       <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -824,8 +888,8 @@ export default function App() {
                         }}
                         placeholder={
                           lang === 'bn'
-                            ? 'বিভাগ, জেলা বা উপজেলা খুঁজুন...'
-                            : 'Search division, district or upazila...'
+                            ? 'বিভাগ, জেলা, উপজেলা বা সিটি কর্পোরেশন...'
+                            : 'Search division, district, upazila, city...'
                         }
                         className="w-full pl-10 pr-9 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15"
                       />
@@ -845,7 +909,32 @@ export default function App() {
                       <div className="absolute left-0 right-0 mt-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg shadow-lg z-40 max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
                         {searchResults.length > 0 ? (
                           searchResults.map((item) =>
-                            item.type === 'division' ? (
+                            item.type === 'cityCorp' ? (
+                              <button
+                                key={`scc-${item.cityCorp.id}`}
+                                type="button"
+                                onMouseDown={(e) => e.preventDefault()}
+                                onClick={() => {
+                                  handleSelectCityCorp(item.cityCorp.id);
+                                  setSearchQuery('');
+                                  setSearchOpen(false);
+                                }}
+                                className="w-full px-3.5 py-2.5 text-left hover:bg-indigo-50 dark:hover:bg-indigo-950/50 flex items-center justify-between gap-2 transition-colors"
+                              >
+                                <div>
+                                  <div className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                                    {lang === 'bn'
+                                      ? `${item.cityCorp.bnName} (${item.cityCorp.name})`
+                                      : `${item.cityCorp.name} (${item.cityCorp.bnName})`}
+                                  </div>
+                                  <div className="text-xs text-indigo-700 dark:text-indigo-400">
+                                    {lang === 'bn'
+                                      ? `মেট্রোপলিটন সিটি কর্পোরেশন · ${item.district?.bnName || ''} জেলা`
+                                      : `Metro City Corporation · ${item.district?.name || ''} Dist.`}
+                                  </div>
+                                </div>
+                              </button>
+                            ) : item.type === 'division' ? (
                               <button
                                 key={`sdiv-${item.division.id}`}
                                 type="button"
@@ -877,6 +966,11 @@ export default function App() {
                                 onMouseDown={(e) => e.preventDefault()}
                                 onClick={() => {
                                   handleSelectDistrict(item.district.id);
+                                  setFocusBBoxRequest({
+                                    bbox: item.district.bbox,
+                                    minZoom: 2.2,
+                                    nonce: Date.now(),
+                                  });
                                   setSearchQuery('');
                                   setSearchOpen(false);
                                 }}
@@ -902,6 +996,11 @@ export default function App() {
                                 onMouseDown={(e) => e.preventDefault()}
                                 onClick={() => {
                                   handleSelectUpazila(item.upazila.id);
+                                  setFocusBBoxRequest({
+                                    bbox: item.upazila.bbox,
+                                    minZoom: 4.2,
+                                    nonce: Date.now(),
+                                  });
                                   setSearchQuery('');
                                   setSearchOpen(false);
                                 }}
@@ -929,8 +1028,8 @@ export default function App() {
                         ) : (
                           <div className="px-3.5 py-3 text-xs text-slate-500 dark:text-slate-400">
                             {lang === 'bn'
-                              ? 'কোনো বিভাগ, জেলা বা উপজেলা পাওয়া যায়নি'
-                              : 'No matching division, district or upazila found'}
+                              ? 'কোনো বিভাগ, জেলা, উপজেলা বা সিটি কর্পোরেশন পাওয়া যায়নি'
+                              : 'No matching division, district, upazila, or city corporation found'}
                           </div>
                         )}
                       </div>
@@ -952,10 +1051,12 @@ export default function App() {
                     rivers={mapGeoData.rivers}
                     selectedDistrictId={selectedDistrictId}
                     selectedUpazilaId={selectedUpazilaId}
+                    selectedCityCorpId={selectedCityCorpId}
                     selectedDivisionId={selectedDivisionId}
                     appliedDirections={appliedDirections}
                     activeRiverIds={appliedRiverIds}
                     inspectedRiverId={inspectedRiverId}
+                    focusBBoxRequest={focusBBoxRequest}
                     filterControls={filterControlsNode}
                     activeFilterTags={activeFilterTagsNode}
                     lang={lang}
@@ -963,6 +1064,7 @@ export default function App() {
                     onSelectDivision={(id) => handleSelectDivision(id)}
                     onSelectDistrict={(id) => handleSelectDistrict(id)}
                     onSelectUpazila={(id) => handleSelectUpazila(id)}
+                    onSelectCityCorp={(id) => handleSelectCityCorp(id)}
                     onResetView={handleResetView}
                     onOpenHelp={() => setMapHelpOpen(true)}
                   />
@@ -977,6 +1079,7 @@ export default function App() {
                     rivers={mapGeoData.rivers}
                     selectedDistrictId={selectedDistrictId}
                     selectedUpazilaId={selectedUpazilaId}
+                    selectedCityCorpId={selectedCityCorpId}
                     selectedDivisionId={selectedDivisionId}
                     appliedDirections={appliedDirections}
                     appliedRiverIds={appliedRiverIds}
@@ -985,6 +1088,7 @@ export default function App() {
                     theme={theme}
                     onSelectDistrict={handleSelectDistrict}
                     onSelectUpazila={handleSelectUpazila}
+                    onSelectCityCorp={handleSelectCityCorp}
                     onSelectDivision={handleSelectDivision}
                     onInspectRiver={(rid) => {
                       setInspectedRiverId(rid);
@@ -1004,10 +1108,12 @@ export default function App() {
                   rivers={mapGeoData.rivers}
                   selectedDistrictId={selectedDistrictId}
                   selectedUpazilaId={selectedUpazilaId}
+                  selectedCityCorpId={selectedCityCorpId}
                   selectedDivisionId={selectedDivisionId}
                   appliedDirections={appliedDirections}
                   activeRiverIds={appliedRiverIds}
                   inspectedRiverId={inspectedRiverId}
+                  focusBBoxRequest={focusBBoxRequest}
                   filterControls={filterControlsNode}
                   activeFilterTags={activeFilterTagsNode}
                   lang={lang}
@@ -1015,6 +1121,7 @@ export default function App() {
                   onSelectDivision={(id) => handleSelectDivision(id)}
                   onSelectDistrict={(id) => handleSelectDistrict(id)}
                   onSelectUpazila={(id) => handleSelectUpazila(id)}
+                  onSelectCityCorp={(id) => handleSelectCityCorp(id)}
                   onResetView={handleResetView}
                   onOpenHelp={() => setMapHelpOpen(true)}
                 />
@@ -1113,8 +1220,8 @@ export default function App() {
                   </div>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                     {lang === 'bn'
-                      ? `মানচিত্রে জুম (+)/স্ক্রল করলে পর্যায়ক্রমে ৮টি বিভাগ, ৬৪টি জেলা এবং ${formatNum(upazilaGeoData.upazilas.length, lang)}টি উপজেলা দেখা যাবে।`
-                      : `Zoom in or scroll to reveal 8 Divisions, then 64 Districts, and finally ${upazilaGeoData.upazilas.length} Upazilas.`}
+                      ? `মানচিত্রে জুম (+)/স্ক্রল করলে পর্যায়ক্রমে ৮টি বিভাগ, ৬৪টি জেলা, ${formatNum(upazilaGeoData.upazilas.length, lang)}টি উপজেলা ও স্বতন্ত্র বেগুনি-নীল রঙে সিটি কর্পোরেশন এলাকা দেখা যাবে।`
+                      : `Zoom in or scroll to reveal 8 Divisions, 64 Districts, ${upazilaGeoData.upazilas.length} Upazilas, and distinctly shaded City Corporations.`}
                   </p>
                 </div>
               </div>
@@ -1129,8 +1236,8 @@ export default function App() {
                   </div>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                     {lang === 'bn'
-                      ? 'যেকোনো বিভাগ, জেলা বা উপজেলায় ক্লিক করলে তার সীমান্ত, পার্শ্ববর্তী এলাকা, নদ-নদী ও বিস্তারিত তথ্য খুলবে।'
-                      : 'Click any Division, District, or Upazila to view its neighboring borders, rivers, and detailed profile.'}
+                      ? 'যেকোনো বিভাগ, জেলা, উপজেলা বা সিটি কর্পোরেশনে ক্লিক করলে তার সীমান্ত, পার্শ্ববর্তী এলাকা, নদ-নদী ও বিশেষ তথ্য খুলবে।'
+                      : 'Click any Division, District, Upazila, or City Corporation to view its borders, rivers, and special metropolitan profile.'}
                   </p>
                 </div>
               </div>

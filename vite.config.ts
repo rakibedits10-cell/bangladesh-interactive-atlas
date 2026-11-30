@@ -25,7 +25,7 @@ export default defineConfig(() => {
           name: 'বাংলাদেশ মানচিত্র · Bangladesh Interactive Atlas',
           short_name: 'BD মানচিত্র',
           description:
-            'Explore all 64 districts, 8 divisions, 544 upazilas, major rivers, and geography quiz of Bangladesh.',
+            'Explore all 8 divisions, 64 districts, 503 upazilas, city corporations, 30 major rivers, and geography quiz of Bangladesh.',
           theme_color: '#047857',
           background_color: '#ffffff',
           display: 'standalone',

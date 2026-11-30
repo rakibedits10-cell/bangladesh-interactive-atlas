@@ -34,6 +34,11 @@ import {
   type ConquestTier,
   type RenderedPhotocard,
 } from '../utils/conquestPhotocard';
+import {
+  trackConquestAttempt,
+  trackConquestComplete,
+  trackConquestFail,
+} from '../utils/analytics';
 import { formatNum, toBnDigits } from '../utils/format';
 import type {
   GeoCityCorporation,
@@ -92,9 +97,25 @@ interface TierChallengeRules {
 type ConquestStage = 'select' | 'active' | 'victory' | 'failed';
 
 const CONQUEST_STORAGE_KEY = 'bd_atlas_conquests_v1';
+const CONQUEST_ATTEMPTS_STORAGE_KEY = 'bd_atlas_conquest_attempts_v1';
 const PLAYER_STORAGE_KEY = 'bd_atlas_quiz_player_v1';
 const BENGALI_OPTION_LABELS = ['ক', 'খ', 'গ', 'ঘ'];
 const ENGLISH_OPTION_LABELS = ['A', 'B', 'C', 'D'];
+
+function incrementTerritoryAttempt(tier: ConquestTier, id: string): number {
+  const key = `${tier}:${id}`;
+  if (typeof window === 'undefined') return 1;
+  try {
+    const raw = localStorage.getItem(CONQUEST_ATTEMPTS_STORAGE_KEY);
+    const parsed = raw ? (JSON.parse(raw) as Record<string, number>) : {};
+    const nextCount = (typeof parsed[key] === 'number' && parsed[key] > 0 ? parsed[key] : 0) + 1;
+    parsed[key] = nextCount;
+    localStorage.setItem(CONQUEST_ATTEMPTS_STORAGE_KEY, JSON.stringify(parsed));
+    return nextCount;
+  } catch {
+    return 1;
+  }
+}
 
 function getTierChallengeRules(tier: ConquestTier): TierChallengeRules {
   if (tier === 'upazila') {
@@ -200,6 +221,8 @@ export const ConquerBangladeshPage: React.FC<ConquerBangladeshPageProps> = ({
   const [helpOpen, setHelpOpen] = useState<boolean>(false);
   const mapSectionRef = useRef<HTMLDivElement>(null);
   const briefingCardRef = useRef<HTMLDivElement>(null);
+  const activeAttemptNumberRef = useRef<number>(1);
+  const hasFinishedRunRef = useRef<boolean>(false);
 
   useEffect(() => {
     if (!helpOpen) return;
@@ -460,6 +483,9 @@ export const ConquerBangladeshPage: React.FC<ConquerBangladeshPageProps> = ({
   // Evaluate quiz submission or timeout
   const finishChallenge = useCallback(
     (finalAnswers: Record<number, number>, didTimeout: boolean, usedSec: number) => {
+      if (hasFinishedRunRef.current) return;
+      hasFinishedRunRef.current = true;
+
       const rules = getTierChallengeRules(selectedTarget?.tier || selectedTier);
       const requiredCount = rules.questionCount;
       let correctCount = 0;
@@ -481,13 +507,39 @@ export const ConquerBangladeshPage: React.FC<ConquerBangladeshPageProps> = ({
 
       if (hasConquered && selectedTarget) {
         const now = Date.now();
+        const key =
+          selectedTarget.tier === 'division'
+            ? 'divisions'
+            : selectedTarget.tier === 'district'
+            ? 'districts'
+            : 'upazilas';
+        const isFirstConquest = !conquests[key][selectedTarget.id];
+        const nextDivisionsCount =
+          Object.keys(conquests.divisions).length +
+          (key === 'divisions' && isFirstConquest ? 1 : 0);
+        const nextDistrictsCount =
+          Object.keys(conquests.districts).length +
+          (key === 'districts' && isFirstConquest ? 1 : 0);
+        const nextUpazilasCount =
+          Object.keys(conquests.upazilas).length +
+          (key === 'upazilas' && isFirstConquest ? 1 : 0);
+
+        trackConquestComplete({
+          territoryType: selectedTarget.tier,
+          territoryId: selectedTarget.id,
+          territoryName: selectedTarget.nameEn,
+          attemptsToConquer: activeAttemptNumberRef.current,
+          isFirstConquest,
+          score: correctCount,
+          totalQuestions: requiredCount,
+          timeSec: usedSec,
+          conqueredDivisionsCount: nextDivisionsCount,
+          conqueredDistrictsCount: nextDistrictsCount,
+          conqueredUpazilasCount: nextUpazilasCount,
+          totalConqueredCount: nextDivisionsCount + nextDistrictsCount + nextUpazilasCount,
+        });
+
         setConquests((prev) => {
-          const key =
-            selectedTarget.tier === 'division'
-              ? 'divisions'
-              : selectedTarget.tier === 'district'
-              ? 'districts'
-              : 'upazilas';
           const existing = prev[key][selectedTarget.id];
           const bestTime = existing ? Math.min(existing.timeSec, usedSec) : usedSec;
           const prevScore = existing?.bestScore ?? requiredCount;
@@ -515,11 +567,23 @@ export const ConquerBangladeshPage: React.FC<ConquerBangladeshPageProps> = ({
         setFireworkKey((k) => k + 1);
         void buildPhotocardForTarget(selectedTarget, usedSec, now, correctCount, requiredCount);
       } else {
+        if (selectedTarget) {
+          trackConquestFail({
+            territoryType: selectedTarget.tier,
+            territoryId: selectedTarget.id,
+            territoryName: selectedTarget.nameEn,
+            attemptNumber: activeAttemptNumberRef.current,
+            score: correctCount,
+            totalQuestions: questions.length || requiredCount,
+            timeSec: usedSec,
+            timedOut: didTimeout,
+          });
+        }
         setStage('failed');
         setReviewExpanded(true);
       }
     },
-    [questions, selectedTarget, selectedTier, buildPhotocardForTarget]
+    [questions, selectedTarget, selectedTier, conquests, buildPhotocardForTarget]
   );
 
   // Countdown Timer during Active Challenge
@@ -565,6 +629,18 @@ export const ConquerBangladeshPage: React.FC<ConquerBangladeshPageProps> = ({
     );
 
     const picked = generated.slice(0, rules.questionCount);
+    const attemptNumber = incrementTerritoryAttempt(selectedTarget.tier, selectedTarget.id);
+    activeAttemptNumberRef.current = attemptNumber;
+    hasFinishedRunRef.current = false;
+
+    trackConquestAttempt({
+      territoryType: selectedTarget.tier,
+      territoryId: selectedTarget.id,
+      territoryName: selectedTarget.nameEn,
+      attemptNumber,
+      totalQuestions: picked.length || rules.questionCount,
+    });
+
     setQuestions(picked);
     setAnswers({});
     setCurrentIdx(0);

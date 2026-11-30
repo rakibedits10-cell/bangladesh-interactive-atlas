@@ -564,7 +564,7 @@ export function generateQuizQuestions(
         );
       }
 
-      const distinctCounts = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+      const distinctCounts = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 18]
         .filter((c) => c !== distUpazilas.length)
         .map((c) => ({ bn: `${formatNum(c, 'bn')}টি`, en: `${c}` }));
       pushQ(
@@ -572,15 +572,15 @@ export function generateQuizQuestions(
           nextId('dist-ucount'),
           priority,
           'geography_borders',
-          `${pBn}${dist.bnName} জেলায় মোট কয়টি উপজেলা বা থানা রয়েছে?`,
-          `${pEn}How many upazilas or thanas are in ${dist.name} District?`,
+          `${pBn}${dist.bnName} জেলায় মোট কয়টি উপজেলা রয়েছে?`,
+          `${pEn}How many upazilas are in ${dist.name} District?`,
           {
             bn: `${formatNum(distUpazilas.length, 'bn')}টি`,
             en: `${distUpazilas.length}`,
           },
           distinctCounts,
-          `${dist.bnName} জেলায় মোট ${formatNum(distUpazilas.length, 'bn')}টি উপজেলা/থানা রয়েছে।`,
-          `${dist.name} District consists of ${distUpazilas.length} upazilas/thanas.`
+          `${dist.bnName} জেলায় মোট ${formatNum(distUpazilas.length, 'bn')}টি উপজেলা রয়েছে।`,
+          `${dist.name} District consists of ${distUpazilas.length} upazilas.`
         )
       );
 
@@ -930,15 +930,15 @@ export function generateQuizQuestions(
       ? shuffleArray(distUpazilas).slice(0, 8)
       : shuffleArray(distUpazilas).slice(0, 2);
     const uInPromptsBn = [
-      `${pBn}নিচের কোন উপজেলা/থানাটি ${dist.bnName} জেলার অন্তর্ভুক্ত?`,
-      `${pBn}প্রশাসনিকভাবে ${dist.bnName} জেলার একটি ইউনিট নিচের কোনটি?`,
-      `${pBn}${dist.bnName} জেলার ভৌগোলিক সীমানার ভেতরে অবস্থিত উপজেলা/থানা কোনটি?`,
+      `${pBn}নিচের কোন উপজেলাটি ${dist.bnName} জেলার অন্তর্ভুক্ত?`,
+      `${pBn}প্রশাসনিকভাবে ${dist.bnName} জেলার একটি উপজেলা নিচের কোনটি?`,
+      `${pBn}${dist.bnName} জেলার ভৌগোলিক সীমানার ভেতরে অবস্থিত উপজেলা কোনটি?`,
       `${pBn}নিচের কোন প্রশাসনিক এলাকাটি ${dist.bnName} জেলা প্রশাসনের অধীন?`,
     ];
     const uInPromptsEn = [
-      `${pEn}Which of the following upazilas or thanas belongs to ${dist.name} District?`,
-      `${pEn}Which unit is administratively part of ${dist.name} District?`,
-      `${pEn}Which upazila or thana lies within ${dist.name} District?`,
+      `${pEn}Which of the following upazilas belongs to ${dist.name} District?`,
+      `${pEn}Which upazila is administratively part of ${dist.name} District?`,
+      `${pEn}Which upazila lies within ${dist.name} District?`,
       `${pEn}Which local administrative area falls under ${dist.name} District?`,
     ];
     upazilaSample.forEach((u, idx) => {
@@ -951,8 +951,8 @@ export function generateQuizQuestions(
           uInPromptsEn[idx % uInPromptsEn.length],
           { bn: u.bnName, en: u.name },
           outsideUpazilas.map((ou) => ({ bn: ou.bnName, en: ou.name })),
-          `${u.bnName} হলো ${dist.bnName} জেলার একটি উপজেলা/থানা।`,
-          `${u.name} is an upazila/thana in ${dist.name} District.`
+          `${u.bnName} হলো ${dist.bnName} জেলার একটি উপজেলা।`,
+          `${u.name} is an upazila in ${dist.name} District.`
         )
       );
     });

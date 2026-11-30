@@ -7,6 +7,7 @@ import {
   type DirectionZone,
 } from '../data/bdDistrictDetails';
 import { RIVER_DETAILS } from '../data/bdRiverDetails';
+import { getCityCorpDetail } from '../data/bdCityCorpDetails';
 import { formatNum } from '../utils/format';
 import type {
   GeoCityCorporation,
@@ -26,6 +27,7 @@ interface BangladeshMapCanvasProps {
   rivers: GeoRiver[];
   selectedDistrictId: string | null;
   selectedUpazilaId: string | null;
+  selectedCityCorpId?: string | null;
   selectedDivisionId: string | null;
   appliedDirections: Exclude<DirectionZone, 'all'>[];
   activeRiverIds: string[];
@@ -43,6 +45,7 @@ interface BangladeshMapCanvasProps {
   onSelectDivision: (id: string) => void;
   onSelectDistrict: (id: string) => void;
   onSelectUpazila: (id: string) => void;
+  onSelectCityCorp?: (id: string) => void;
   onResetView: () => void;
   onOpenHelp?: () => void;
 }
@@ -117,6 +120,7 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
   rivers,
   selectedDistrictId,
   selectedUpazilaId,
+  selectedCityCorpId = null,
   selectedDivisionId,
   appliedDirections,
   activeRiverIds,
@@ -134,6 +138,7 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
   onSelectDivision,
   onSelectDistrict,
   onSelectUpazila,
+  onSelectCityCorp,
   onResetView,
   onOpenHelp,
 }) => {
@@ -465,6 +470,14 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
     [upazilas, selectedUpazilaId]
   );
 
+  const selectedCityCorp = useMemo(
+    () =>
+      selectedCityCorpId
+        ? cityCorporations.find((c) => c.id === selectedCityCorpId) || null
+        : null,
+    [cityCorporations, selectedCityCorpId]
+  );
+
   const isAllRiversFilter =
     rivers.length > 0 && activeRiverIds.length >= rivers.length;
 
@@ -482,14 +495,18 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
       if (zoom >= DISTRICT_ZOOM_THRESHOLD) return 'districts';
       return 'divisions';
     }
-    if (selectedUpazilaId !== null || zoom >= UPAZILA_ZOOM_THRESHOLD) {
+    if (
+      selectedUpazilaId !== null ||
+      selectedCityCorpId !== null ||
+      zoom >= UPAZILA_ZOOM_THRESHOLD
+    ) {
       return 'upazilas';
     }
     if (selectedDistrictId !== null || hasNonDivisionFilter || zoom >= DISTRICT_ZOOM_THRESHOLD) {
       return 'districts';
     }
     return 'divisions';
-  }, [conquestMode, selectedUpazilaId, selectedDistrictId, hasNonDivisionFilter, zoom]);
+  }, [conquestMode, selectedUpazilaId, selectedCityCorpId, selectedDistrictId, hasNonDivisionFilter, zoom]);
 
   const divisionNeighborSet = useMemo(() => {
     if (conquestMode || !selectedDivisionId) return new Set<string>();
@@ -505,6 +522,12 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
     if (conquestMode || !selectedUpazila) return new Set<string>();
     return new Set(selectedUpazila.neighbors);
   }, [conquestMode, selectedUpazila]);
+
+  const cityCorpNeighborSet = useMemo(() => {
+    if (conquestMode || !selectedCityCorp) return new Set<string>();
+    const det = getCityCorpDetail(selectedCityCorp.id);
+    return new Set(det?.adjacentUpazilaIds || []);
+  }, [conquestMode, selectedCityCorp]);
 
   const activeRiverIdSet = useMemo(() => new Set(activeRiverIds), [activeRiverIds]);
 
@@ -523,6 +546,11 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
     if (conquestMode) return [];
     if (activeRiverIds.length > 0 || inspectedRiverId) {
       return rivers.filter((r) => activeRiverIdSet.has(r.id) || r.id === inspectedRiverId);
+    }
+    if (selectedCityCorp) {
+      const ccDet = getCityCorpDetail(selectedCityCorp.id);
+      const ccRiverSet = new Set(ccDet?.riverIds || []);
+      return rivers.filter((r) => ccRiverSet.has(r.id));
     }
     if (selectedUpazila) {
       const uRiverSet = new Set(selectedUpazila.rivers);
@@ -543,6 +571,7 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
     activeRiverIds.length,
     activeRiverIdSet,
     inspectedRiverId,
+    selectedCityCorp,
     selectedUpazila,
     selectedDistrictId,
     selectedDivisionId,
@@ -699,6 +728,7 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
         }[],
         cityCorpLabels: [] as {
           cc: GeoCityCorporation;
+          isSelected: boolean;
           isHovered: boolean;
           fontSize: number;
           text: string;
@@ -777,18 +807,22 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
       .map((u) => {
         const isSel = u.id === selectedUpazilaId;
         const isHov = u.id === hoveredUpazilaId;
-        const isNbr = !conquestMode && upazilaNeighborSet.has(u.id);
+        const isNbr =
+          !conquestMode && (upazilaNeighborSet.has(u.id) || cityCorpNeighborSet.has(u.id));
         const matchesFilter = doesUpazilaMatchFilter(u);
         const isSameDist =
-          selectedDistrictId === u.districtId || selectedUpazila?.districtId === u.districtId;
+          selectedDistrictId === u.districtId ||
+          selectedUpazila?.districtId === u.districtId ||
+          selectedCityCorp?.districtId === u.districtId;
 
         const shouldShow =
           isSel ||
           isHov ||
           isNbr ||
-          (hasFilterActive && !selectedUpazilaId && matchesFilter) ||
+          (hasFilterActive && !selectedUpazilaId && !selectedCityCorpId && matchesFilter) ||
           labelZoom >= UPAZILA_ZOOM_THRESHOLD ||
-          selectedUpazilaId !== null;
+          selectedUpazilaId !== null ||
+          selectedCityCorpId !== null;
         if (!shouldShow) return null;
 
         const priority = isSel ? 4 : isHov ? 3.5 : isNbr ? 3 : isSameDist ? 2 : 1;
@@ -866,6 +900,7 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
     // Reserve City Corporation label boxes BEFORE placing District labels
     const cityCorpLabels: {
       cc: GeoCityCorporation;
+      isSelected: boolean;
       isHovered: boolean;
       fontSize: number;
       text: string;
@@ -875,31 +910,38 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
 
     for (const cc of cityCorporations) {
       const parentDist = districtMap.get(cc.districtId);
-      if (hasFilterActive && !selectedUpazilaId && parentDist && !doesDistrictMatchFilter(parentDist)) {
+      if (
+        hasFilterActive &&
+        !selectedUpazilaId &&
+        !selectedCityCorpId &&
+        parentDist &&
+        !doesDistrictMatchFilter(parentDist)
+      ) {
         continue;
       }
+      const isSel = cc.id === selectedCityCorpId;
       const isHov = cc.id === hoveredCityCorpId;
       const polyW = cc.bbox[2] - cc.bbox[0];
       const polyH = cc.bbox[3] - cc.bbox[1];
       const text =
         lang === 'bn'
-          ? labelZoom >= 6
+          ? labelZoom >= 6 || isSel
             ? cc.bnName
             : cc.bnName.replace(' সিটি কর্পোরেশন', ' সিটি')
-          : labelZoom >= 6
+          : labelZoom >= 6 || isSel
           ? cc.name
           : cc.name.replace(' City Corporation', ' City');
-      let fontSize = (isHov ? 9.4 : 7.8) * upazilaZoomScale;
+      let fontSize = (isSel ? 10.6 : isHov ? 9.4 : 7.8) * upazilaZoomScale;
       const targetMaxW = Math.max(polyW * 1.15, fontSize * 2.4);
       const estW = text.length * fontSize * 0.48;
-      if (!isHov && estW > targetMaxW) {
+      if (!isSel && !isHov && estW > targetMaxW) {
         fontSize = Math.max(fontSize * 0.56, fontSize * (targetMaxW / estW));
       }
       const w = text.length * fontSize * 0.5 + fontSize * 0.45;
       const h = fontSize * 1.3;
       const padX = fontSize * 0.16;
       const padY = fontSize * 0.12;
-      if (!isHov && labelZoom < 4.5 && (polyW < fontSize * 1.15 || polyH < fontSize * 0.6)) {
+      if (!isSel && !isHov && labelZoom < 4.5 && (polyW < fontSize * 1.15 || polyH < fontSize * 0.6)) {
         continue;
       }
       const box: BBox2D = [
@@ -908,10 +950,11 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
         cc.cx + w / 2 + padX,
         cc.cy + h / 2 + padY,
       ];
-      if (isHov || !occupied.some((b) => boxesOverlap(b, box))) {
+      if (isSel || isHov || !occupied.some((b) => boxesOverlap(b, box))) {
         occupied.push(box);
         cityCorpLabels.push({
           cc,
+          isSelected: isSel,
           isHovered: isHov,
           fontSize,
           text,
@@ -940,9 +983,13 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
     const distCandidates = districts
       .map((d) => {
         const matchesFilter = doesDistrictMatchFilter(d);
-        if (hasFilterActive && !selectedUpazilaId && !matchesFilter) return null;
+        if (hasFilterActive && !selectedUpazilaId && !selectedCityCorpId && !matchesFilter) {
+          return null;
+        }
         const isParentOfSelected =
-          selectedUpazila?.districtId === d.id || selectedDistrictId === d.id;
+          selectedUpazila?.districtId === d.id ||
+          selectedCityCorp?.districtId === d.id ||
+          selectedDistrictId === d.id;
 
         const fontSize = (isParentOfSelected ? 9.6 : 9.1) * distScale;
         const text = lang === 'bn' ? `${d.bnName} জেলা` : `${d.name} Dist.`;
@@ -1064,11 +1111,14 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
     districtRingsMap,
     upazilasByDistrictMap,
     selectedUpazilaId,
+    selectedCityCorpId,
     hoveredUpazilaId,
     hoveredCityCorpId,
     selectedDistrictId,
     selectedUpazila,
+    selectedCityCorp,
     upazilaNeighborSet,
+    cityCorpNeighborSet,
     conquestMode,
     hasFilterActive,
     doesDistrictMatchFilter,
@@ -1485,6 +1535,7 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
             selectedDivisionId !== null ||
             selectedDistrictId !== null ||
             selectedUpazilaId !== null ||
+            selectedCityCorpId !== null ||
             activeRiverIds.length > 0) && (
             <button
               type="button"
@@ -1681,8 +1732,8 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
               letterSpacing="0.04em"
             >
               {lang === 'bn'
-                ? '↑ উত্তর · ভারত (পশ্চিমবঙ্গ ও মেঘালয়)'
-                : '↑ NORTH · INDIA (ASSAM & MEGHALAYA)'}
+                ? '↑ উত্তর · ভারত (পশ্চিমবঙ্গ, আসাম ও মেঘালয়)'
+                : '↑ NORTH · INDIA (WEST BENGAL, ASSAM & MEGHALAYA)'}
             </text>
             <text
               x="22"
@@ -2038,6 +2089,38 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
                 </g>
               )}
 
+              {/* Distinct Metropolitan City Corporation Overlay inside Selected District (Tier 2) */}
+              {!conquestMode &&
+                selectedDistrictId &&
+                activeRiverIds.length === 0 &&
+                cityCorporations
+                  .filter((cc) => cc.districtId === selectedDistrictId)
+                  .map((cc) => (
+                    <path
+                      key={`dist-cc-overlay-${cc.id}`}
+                      d={cc.path}
+                      fill={isDark ? '#4338CA' : '#C7D2FE'}
+                      fillOpacity={0.62}
+                      stroke={isDark ? '#A5B4FC' : '#4338CA'}
+                      strokeWidth={1.15 / Math.sqrt(zoom)}
+                      strokeLinejoin="round"
+                      className={onSelectCityCorp ? 'cursor-pointer hover:opacity-90' : 'pointer-events-none'}
+                      aria-label={lang === 'bn' ? cc.bnName : cc.name}
+                      onMouseEnter={() => {
+                        if (onSelectCityCorp) setHoveredCityCorpId(cc.id);
+                      }}
+                      onMouseLeave={() => {
+                        setHoveredCityCorpId((prev) => (prev === cc.id ? null : prev));
+                      }}
+                      onClick={(e) => {
+                        if (!onSelectCityCorp) return;
+                        e.stopPropagation();
+                        if (dragStartRef.current?.moved || touchStateRef.current.moved) return;
+                        onSelectCityCorp(cc.id);
+                      }}
+                    />
+                  ))}
+
               {/* Subtle Upazila Subdivision Hairlines inside the Selected District */}
               {!conquestMode && selectedDistrictId && activeRiverIds.length === 0 && (
                 <g className="pointer-events-none">
@@ -2065,27 +2148,31 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
               <g>
                 {cityCorporations.map((cc) => {
                   const parentDist = districtMap.get(cc.districtId);
-                  const divMeta = DIVISION_META[cc.divisionId];
+                  const isSelected = !conquestMode && cc.id === selectedCityCorpId;
                   const isHovered = cc.id === hoveredCityCorpId;
                   const isConquered =
                     conquestMode && Boolean(conqueredDistrictIds?.has(cc.districtId));
                   const isSelectedParent =
-                    !conquestMode && !selectedUpazilaId && selectedDistrictId === cc.districtId;
+                    !conquestMode &&
+                    !selectedUpazilaId &&
+                    !selectedCityCorpId &&
+                    selectedDistrictId === cc.districtId;
                   const isConquestSelectedParent =
                     conquestMode && !selectedUpazilaId && selectedDistrictId === cc.districtId;
                   const matchesFilter = parentDist ? doesDistrictMatchFilter(parentDist) : true;
 
-                  let fill = isDark ? divMeta?.darkFill || '#1E293B' : divMeta?.fill || '#EDF2F7';
-                  let stroke = isDark ? '#475569' : '#94A3B8';
-                  let strokeWidth = 0.52;
-                  let strokeOpacity = isDark ? 0.62 : 0.72;
+                  // Distinct Metropolitan Indigo/Violet palette so City Corporations clearly stand apart from Upazilas
+                  let fill = isDark ? '#312E81' : '#E0E7FF';
+                  let stroke = isDark ? '#818CF8' : '#4F46E5';
+                  let strokeWidth = 0.72;
+                  let strokeOpacity = isDark ? 0.85 : 0.9;
                   let opacity = 1;
 
                   if (conquestMode) {
-                    fill = isDark ? '#182234' : '#F1F5F9';
-                    stroke = isDark ? '#475569' : '#94A3B8';
-                    strokeWidth = 0.55;
-                    strokeOpacity = 0.75;
+                    fill = isDark ? '#252259' : '#E0E7FF';
+                    stroke = isDark ? '#818CF8' : '#6366F1';
+                    strokeWidth = 0.7;
+                    strokeOpacity = 0.85;
 
                     if (isConquestSelectedParent) {
                       fill = isConquered
@@ -2104,22 +2191,27 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
                       strokeWidth = 0.95;
                       strokeOpacity = 0.92;
                     } else if (isHovered) {
-                      fill = isDark ? '#273549' : '#E2E8F0';
-                      stroke = isDark ? '#F8FAFC' : '#0F172A';
+                      fill = isDark ? '#3730A3' : '#C7D2FE';
+                      stroke = isDark ? '#F8FAFC' : '#312E81';
                       strokeWidth = 1.15;
                       strokeOpacity = 0.95;
                     }
-                  } else if (selectedUpazilaId && activeRiverIds.length === 0) {
-                    fill = isDark ? '#141D2E' : '#F1F5F9';
-                    stroke = isDark ? '#334155' : '#CBD5E1';
-                    strokeWidth = 0.45;
-                    strokeOpacity = 0.65;
-                    opacity = 0.72;
+                  } else if (isSelected) {
+                    fill = isDark ? '#4F46E5' : '#4338CA';
+                    stroke = isDark ? '#C7D2FE' : '#1E1B4B';
+                    strokeWidth = 1.9;
+                    strokeOpacity = 1;
+                  } else if ((selectedUpazilaId || selectedCityCorpId) && activeRiverIds.length === 0) {
+                    fill = isDark ? '#1E1B4B' : '#EEF2FF';
+                    stroke = isDark ? '#6366F1' : '#A5B4FC';
+                    strokeWidth = 0.55;
+                    strokeOpacity = 0.75;
+                    opacity = 0.82;
                   } else if (isSelectedParent) {
-                    fill = isDark ? '#065F46' : '#D1FAE5';
-                    stroke = isDark ? '#34D399' : '#059669';
-                    strokeWidth = 0.68;
-                    strokeOpacity = 0.85;
+                    fill = isDark ? '#3730A3' : '#C7D2FE';
+                    stroke = isDark ? '#A5B4FC' : '#4338CA';
+                    strokeWidth = 1.05;
+                    strokeOpacity = 0.95;
                   } else if (hasFilterActive) {
                     if (matchesFilter) {
                       if (
@@ -2128,18 +2220,18 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
                         appliedDirections.length === 0 &&
                         !selectedDivisionId
                       ) {
-                        fill = isDark ? '#0C4A6E' : '#DBEAFE';
+                        fill = isDark ? '#312E81' : '#DDD6FE';
                         stroke = isDark ? '#38BDF8' : '#0284C7';
-                        strokeWidth = 0.85;
-                        strokeOpacity = 0.88;
+                        strokeWidth = 0.95;
+                        strokeOpacity = 0.92;
                       } else {
                         fill = isHovered
                           ? isDark
-                            ? divMeta?.darkHoverFill || '#334155'
-                            : divMeta?.hoverFill || '#CBD5E1'
+                            ? '#3730A3'
+                            : '#C7D2FE'
                           : isDark
-                          ? divMeta?.darkFill || '#1E293B'
-                          : divMeta?.fill || '#E2E8F0';
+                          ? '#312E81'
+                          : '#E0E7FF';
                       }
                     } else {
                       fill = isDark ? '#111827' : '#F1F5F9';
@@ -2148,13 +2240,29 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
                       opacity = 0.34;
                     }
                   } else if (isHovered) {
-                    fill = isDark
-                      ? divMeta?.darkHoverFill || '#334155'
-                      : divMeta?.hoverFill || '#CBD5E1';
-                    stroke = isDark ? '#F8FAFC' : '#0F172A';
-                    strokeWidth = 1.15;
-                    strokeOpacity = 0.95;
+                    fill = isDark ? '#3730A3' : '#C7D2FE';
+                    stroke = isDark ? '#C7D2FE' : '#312E81';
+                    strokeWidth = 1.25;
+                    strokeOpacity = 0.98;
                   }
+
+                  if (
+                    isHovered &&
+                    !isSelected &&
+                    (selectedUpazilaId || selectedCityCorpId || hasFilterActive || conquestMode)
+                  ) {
+                    stroke = isDark ? '#F8FAFC' : '#1E1B4B';
+                    strokeWidth = 1.35;
+                    strokeOpacity = 0.98;
+                  }
+
+                  const triggerCityCorpAction = () => {
+                    if (!conquestMode && onSelectCityCorp) {
+                      onSelectCityCorp(cc.id);
+                    } else {
+                      onSelectDistrict(cc.districtId);
+                    }
+                  };
 
                   return (
                     <path
@@ -2181,12 +2289,12 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
                         if (dragStartRef.current?.moved || touchStateRef.current.moved) {
                           return;
                         }
-                        onSelectDistrict(cc.districtId);
+                        triggerCityCorpAction();
                       }}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' || e.key === ' ') {
                           e.preventDefault();
-                          onSelectDistrict(cc.districtId);
+                          triggerCityCorpAction();
                         }
                       }}
                     />
@@ -2196,11 +2304,16 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
                   const divMeta = DIVISION_META[u.divisionId];
                   const isSelected = u.id === selectedUpazilaId;
                   const isConquered = conquestMode && Boolean(conqueredUpazilaIds?.has(u.id));
-                  const isNeighbor = !conquestMode && upazilaNeighborSet.has(u.id);
+                  const isNeighbor =
+                    !conquestMode &&
+                    (upazilaNeighborSet.has(u.id) || cityCorpNeighborSet.has(u.id));
                   const isHovered = u.id === hoveredUpazilaId;
                   const matchesFilter = doesUpazilaMatchFilter(u);
                   const isParentDistSelected =
-                    !conquestMode && !selectedUpazilaId && selectedDistrictId === u.districtId;
+                    !conquestMode &&
+                    !selectedUpazilaId &&
+                    !selectedCityCorpId &&
+                    selectedDistrictId === u.districtId;
 
                   let fill = isDark ? divMeta?.darkFill || '#1E293B' : divMeta?.fill || '#EDF2F7';
                   let stroke = isDark ? '#475569' : '#94A3B8';
@@ -2236,7 +2349,7 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
                       strokeWidth = 1.15;
                       strokeOpacity = 0.95;
                     }
-                  } else if (selectedUpazilaId && activeRiverIds.length === 0) {
+                  } else if ((selectedUpazilaId || selectedCityCorpId) && activeRiverIds.length === 0) {
                     if (isSelected) {
                       fill = isDark ? '#059669' : '#047857';
                       stroke = isDark ? '#6EE7B7' : '#064E3B';
@@ -2305,7 +2418,11 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
                     strokeOpacity = 0.95;
                   }
 
-                  if (isHovered && !isSelected && (selectedUpazilaId || hasFilterActive || conquestMode)) {
+                  if (
+                    isHovered &&
+                    !isSelected &&
+                    (selectedUpazilaId || selectedCityCorpId || hasFilterActive || conquestMode)
+                  ) {
                     stroke = isDark ? '#F8FAFC' : '#0F172A';
                     strokeWidth = 1.3;
                     strokeOpacity = 0.98;
@@ -2350,7 +2467,9 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
               <g className="pointer-events-none">
                 {districts.map((d) => {
                   const isParentOrSelected =
-                    selectedUpazila?.districtId === d.id || selectedDistrictId === d.id;
+                    selectedUpazila?.districtId === d.id ||
+                    selectedCityCorp?.districtId === d.id ||
+                    selectedDistrictId === d.id;
                   const matchesFilter = !hasFilterActive || doesDistrictMatchFilter(d);
                   return (
                     <path
@@ -2363,6 +2482,10 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
                             ? isDark
                               ? '#60A5FA'
                               : '#1D4ED8'
+                            : selectedCityCorp?.districtId === d.id && !selectedUpazila
+                            ? isDark
+                              ? '#818CF8'
+                              : '#4338CA'
                             : isDark
                             ? '#34D399'
                             : '#047857'
@@ -2374,7 +2497,7 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
                       strokeOpacity={
                         isParentOrSelected
                           ? 0.92
-                          : selectedUpazilaId && !conquestMode
+                          : (selectedUpazilaId || selectedCityCorpId) && !conquestMode
                           ? 0.45
                           : matchesFilter
                           ? 0.72
@@ -2403,7 +2526,7 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
                       }
                       strokeWidth={(isSelectedDiv ? 1.55 : 0.98) / Math.sqrt(zoom)}
                       strokeOpacity={
-                        selectedUpazilaId ? 0.22 : isSelectedDiv ? 0.85 : 0.4
+                        selectedUpazilaId || selectedCityCorpId ? 0.22 : isSelectedDiv ? 0.85 : 0.4
                       }
                       strokeLinecap="round"
                       strokeLinejoin="round"
@@ -2701,10 +2824,10 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
                 )}
               </g>
 
-              {/* Clean Dark-Slate Upazila & City Corporation Labels */}
+              {/* Clean Distinct City Corporation & Upazila Labels */}
               <g className="pointer-events-none select-none">
                 {visibleUpazilaLabels.cityCorpLabels.map(
-                  ({ cc, fontSize, text, x, y }) => (
+                  ({ cc, isSelected, fontSize, text, x, y }) => (
                     <text
                       key={`cc-lbl-${cc.id}`}
                       x={x}
@@ -2712,10 +2835,10 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
                       textAnchor="middle"
                       dominantBaseline="central"
                       fontSize={fontSize}
-                      fontWeight="600"
-                      fill={isDark ? '#CBD5E1' : '#334155'}
-                      stroke={labelHaloColor}
-                      strokeWidth={fontSize * 0.26}
+                      fontWeight={isSelected ? '700' : '600'}
+                      fill={isSelected ? '#FFFFFF' : isDark ? '#C7D2FE' : '#312E81'}
+                      stroke={isSelected ? '#312E81' : labelHaloColor}
+                      strokeWidth={fontSize * (isSelected ? 0.3 : 0.26)}
                       style={{ paintOrder: 'stroke' }}
                     >
                       {text}
@@ -2892,13 +3015,18 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
 
         {effectiveLayer === 'upazilas' && !hoveredUpazila && hoveredCityCorp && tooltipPos && !isDragging && (
           <div
-            className="hidden sm:block absolute z-20 pointer-events-none bg-slate-900 dark:bg-slate-800 text-white border border-slate-700 rounded-lg px-3 py-2 shadow-lg max-w-[245px]"
+            className="hidden sm:block absolute z-20 pointer-events-none bg-slate-900 dark:bg-slate-800 text-white border border-indigo-500/70 rounded-lg px-3 py-2 shadow-lg max-w-[260px]"
             style={{
-              left: Math.min(tooltipPos.x + 14, (containerRef.current?.clientWidth || 500) - 225),
-              top: Math.max(tooltipPos.y - 54, 12),
+              left: Math.min(tooltipPos.x + 14, (containerRef.current?.clientWidth || 500) - 240),
+              top: Math.max(tooltipPos.y - 62, 12),
             }}
           >
-            <div className="text-sm font-semibold leading-tight">
+            <div className="text-[10px] font-semibold uppercase tracking-wide text-indigo-300">
+              {lang === 'bn'
+                ? 'মেট্রোপলিটন সিটি কর্পোরেশন · উপজেলা নয়'
+                : 'City Corporation · Not an Upazila'}
+            </div>
+            <div className="text-sm font-semibold leading-tight mt-0.5">
               {lang === 'bn' ? hoveredCityCorp.bnName : hoveredCityCorp.name}
             </div>
             <div className="text-xs text-slate-300 mt-0.5">
@@ -2910,8 +3038,12 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
                     DIVISION_META[hoveredCityCorp.divisionId]?.name || ''
                   } Div.`}
             </div>
-            <div className="text-[11px] font-medium text-emerald-300 mt-1">
-              {lang === 'bn'
+            <div className="text-[11px] font-medium text-indigo-300 mt-1">
+              {!conquestMode && onSelectCityCorp
+                ? lang === 'bn'
+                  ? 'বিশেষ মহানগর তথ্য দেখতে ক্লিক করুন'
+                  : 'Click for City Corporation details'
+                : lang === 'bn'
                 ? `${districtMap.get(hoveredCityCorp.districtId)?.bnName || ''} জেলা দেখতে ক্লিক করুন`
                 : `Click to select ${districtMap.get(hoveredCityCorp.districtId)?.name || ''} District`}
             </div>
@@ -2921,6 +3053,7 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
         {/* Fullscreen Compact Floating Inspector Card */}
         {isFullscreen &&
           (singleFocusedRiver ||
+            selectedCityCorp ||
             selectedUpazila ||
             selectedDistrict ||
             selectedDivisionMeta ||
@@ -2956,6 +3089,30 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
                       </div>
                     )}
                   </div>
+                ) : selectedCityCorp ? (
+                  (() => {
+                    const ccDet = getCityCorpDetail(selectedCityCorp.id);
+                    const ccParent = districtMap.get(selectedCityCorp.districtId);
+                    return (
+                      <div>
+                        <div className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-400">
+                          {lang === 'bn'
+                            ? `মেট্রোপলিটন সিটি কর্পোরেশন · ${ccParent?.bnName || ''} জেলা`
+                            : `City Corporation · ${ccParent?.name || ''} Dist.`}
+                        </div>
+                        <div className="text-sm font-bold text-slate-900 dark:text-white mt-0.5">
+                          {lang === 'bn' ? selectedCityCorp.bnName : selectedCityCorp.name}
+                        </div>
+                        {ccDet && (
+                          <div className="text-xs text-slate-600 dark:text-slate-300 mt-1">
+                            {lang === 'bn'
+                              ? `${formatNum(ccDet.wards, lang)}টি ওয়ার্ড · ${formatNum(ccDet.thanasCount, lang)}টি নগর থানা · ~${formatNum(ccDet.areaKm2, lang)} কিমি²`
+                              : `${ccDet.wards} wards · ${ccDet.thanasCount} metro thanas · ~${ccDet.areaKm2} km²`}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()
                 ) : selectedUpazila ? (
                   <div>
                     <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
@@ -3099,13 +3256,29 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
               <span className="inline-block w-3.5 h-3.5 rounded-xs bg-[#F1F5F9] dark:bg-[#182234] border border-[#94A3B8] dark:border-[#475569]" />
               <span>{lang === 'bn' ? 'জয় করতে বাকি' : 'Unconquered'}</span>
             </div>
+            {effectiveLayer === 'upazilas' && (
+              <div className="flex items-center gap-1.5">
+                <span className="inline-block w-3.5 h-3.5 rounded-xs bg-[#E0E7FF] dark:bg-[#252259] border border-[#6366F1] dark:border-[#818CF8]" />
+                <span>{lang === 'bn' ? 'সিটি কর্পোরেশন (জেলাভুক্ত)' : 'City Corp. (District-level)'}</span>
+              </div>
+            )}
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-4">
             <div className="flex items-center gap-1.5">
-              <span className="inline-block w-3.5 h-3.5 rounded-xs bg-[#047857] dark:bg-[#059669] border border-[#064E3B] dark:border-[#6EE7B7]" />
+              <span
+                className={`inline-block w-3.5 h-3.5 rounded-xs border ${
+                  selectedCityCorpId
+                    ? 'bg-[#4338CA] dark:bg-[#4F46E5] border-[#1E1B4B] dark:border-[#C7D2FE]'
+                    : 'bg-[#047857] dark:bg-[#059669] border-[#064E3B] dark:border-[#6EE7B7]'
+                }`}
+              />
               <span>
-                {effectiveLayer === 'upazilas'
+                {selectedCityCorpId
+                  ? lang === 'bn'
+                    ? 'নির্বাচিত সিটি কর্পোরেশন'
+                    : 'Selected City Corp.'
+                  : effectiveLayer === 'upazilas'
                   ? lang === 'bn'
                     ? 'নির্বাচিত উপজেলা'
                     : 'Selected Upazila'
@@ -3134,6 +3307,16 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
                   : 'Bordering Divisions'}
               </span>
             </div>
+            {effectiveLayer === 'upazilas' && (
+              <div className="flex items-center gap-1.5">
+                <span className="inline-block w-3.5 h-3.5 rounded-xs bg-[#E0E7FF] dark:bg-[#312E81] border border-[#4F46E5] dark:border-[#818CF8]" />
+                <span>
+                  {lang === 'bn'
+                    ? 'সিটি কর্পোরেশন (উপজেলা নয়)'
+                    : 'City Corp. (Not Upazila)'}
+                </span>
+              </div>
+            )}
             <div className="flex items-center gap-1.5">
               <span className="inline-block w-5 h-1 rounded-full bg-[#0284C7] dark:bg-[#38BDF8]" />
               <span>{lang === 'bn' ? 'প্রবাহিত নদী (প্রধান ৩০টি)' : 'Major Rivers (of 30)'}</span>
