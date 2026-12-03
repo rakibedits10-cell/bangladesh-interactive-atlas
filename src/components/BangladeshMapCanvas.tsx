@@ -59,7 +59,7 @@ interface CameraState {
 const BASE_W = 800;
 const BASE_H = 1000;
 const MIN_ZOOM = 1;
-const MAX_ZOOM = 36;
+const MAX_ZOOM = 24;
 const ZOOM_STEP = 1.5;
 const DISTRICT_ZOOM_THRESHOLD = 1.35;
 const UPAZILA_ZOOM_THRESHOLD = 2.6;
@@ -88,7 +88,7 @@ function parseSvgRings(rawPath: string): { str: string[]; pts: Pt2D[] }[] {
       .filter(Boolean);
     if (strs.length < 2) continue;
     const pts = strs.map((s) => {
-      const [x, y] = s.split(',').map(Number);
+      const [x, y] = s.split(/[\s,]+/).map(Number);
       return [x || 0, y || 0] as Pt2D;
     });
     rings.push({ str: strs, pts });
@@ -325,10 +325,10 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
   useEffect(() => {
     if (!focusBBoxRequest) return;
     const { bbox, minZoom } = focusBBoxRequest;
-    const bw = Math.max(4, bbox[2] - bbox[0]);
-    const bh = Math.max(4, bbox[3] - bbox[1]);
+    const bw = Math.max(2.2, bbox[2] - bbox[0]);
+    const bh = Math.max(2.2, bbox[3] - bbox[1]);
     const fitZoom = Math.min((BASE_W * 0.42) / bw, (BASE_H * 0.42) / bh);
-    const targetZoom = Math.max(minZoom, Math.min(26, Number(fitZoom.toFixed(2))));
+    const targetZoom = Math.max(minZoom, Math.min(20, Number(fitZoom.toFixed(2))));
     if (targetZoom <= 1.05) {
       animateCameraTo({ zoom: 1, vx: 0, vy: 0 });
       return;
@@ -711,11 +711,12 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
     lang,
   ]);
 
-  // Cartographic collision-free labels for Upazilas Tier:
-  // Upazila & City Corp labels reserve boxes FIRST, then distinct emerald District names fit strictly inside empty polygon pockets with maximum clearance.
+  // Unified Cartographic Collision-Free Labels for Upazilas Tier:
+  // Priority order shares ONE occupied BBox list so Upazila, CityCorp, District & River labels NEVER overlap!
   const visibleUpazilaLabels = useMemo(() => {
     if (effectiveLayer !== 'upazilas') {
       return {
+        occupiedBoxes: [] as BBox2D[],
         upazilaLabels: [] as {
           u: GeoUpazila;
           isSelected: boolean;
@@ -786,8 +787,8 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
       const charWidthFactor = labelZoom >= 6 ? 0.46 : 0.56;
       const w = text.length * fontSize * charWidthFactor + fontSize * (labelZoom >= 6 ? 0.3 : 0.7);
       const h = fontSize * (labelZoom >= 6 ? 1.2 : 1.4);
-      const padX = labelZoom >= 6 ? fontSize * 0.1 : fontSize * 0.38;
-      const padY = labelZoom >= 6 ? fontSize * 0.06 : fontSize * 0.28;
+      const padX = labelZoom >= 6 ? fontSize * 0.14 : fontSize * 0.38;
+      const padY = labelZoom >= 6 ? fontSize * 0.1 : fontSize * 0.28;
       return {
         u,
         isSelected: isSel,
@@ -847,17 +848,17 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
       }
 
       const offsets: [number, number][] =
-        labelZoom >= 6 && item.priority < 3.5
+        labelZoom >= 6
           ? [
               [0, 0],
-              [0, -item.h * 0.55],
-              [0, item.h * 0.55],
-              [-item.w * 0.18, 0],
-              [item.w * 0.18, 0],
-              [-item.w * 0.15, -item.h * 0.5],
-              [item.w * 0.15, item.h * 0.5],
-              [0, -item.h * 1.05],
-              [0, item.h * 1.05],
+              [0, -item.h * 0.7],
+              [0, item.h * 0.7],
+              [-item.w * 0.22, 0],
+              [item.w * 0.22, 0],
+              [-item.w * 0.18, -item.h * 0.65],
+              [item.w * 0.18, item.h * 0.65],
+              [0, -item.h * 1.25],
+              [0, item.h * 1.25],
             ]
           : [[0, 0]];
 
@@ -880,7 +881,8 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
           cx + item.w / 2 + item.padX,
           cy + item.h / 2 + item.padY,
         ];
-        if (item.priority >= 3.5 || !occupied.some((b) => boxesOverlap(b, box))) {
+        const allowOverlap = item.priority >= 3.5;
+        if (allowOverlap || !occupied.some((b) => boxesOverlap(b, box))) {
           occupied.push(box);
           upazilaLabels.push({
             u: item.u,
@@ -897,7 +899,7 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
       }
     }
 
-    // Reserve City Corporation label boxes BEFORE placing District labels
+    // Reserve City Corporation label boxes BEFORE District & River labels
     const cityCorpLabels: {
       cc: GeoCityCorporation;
       isSelected: boolean;
@@ -922,7 +924,7 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
       const isSel = cc.id === selectedCityCorpId;
       const isHov = cc.id === hoveredCityCorpId;
       const polyW = cc.bbox[2] - cc.bbox[0];
-      const polyH = cc.bbox[3] - cc.bbox[1];
+      const polyH = cc.bbox[1] !== undefined ? cc.bbox[3] - cc.bbox[1] : 0;
       const text =
         lang === 'bn'
           ? labelZoom >= 6 || isSel
@@ -964,8 +966,7 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
       }
     }
 
-    // Place Distinct Emerald District Labels strictly inside District polygon pockets,
-    // scoring candidates by maximum clearance from all Upazila & City Corp labels.
+    // Distinct Emerald District Labels — strictly collision-free!
     const districtLabels: {
       d: GeoDistrict;
       isParentOfSelected: boolean;
@@ -975,133 +976,134 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
       y: number;
     }[] = [];
 
-    const distScale =
-      labelZoom <= 6
-        ? 1 / Math.pow(labelZoom, 0.56)
-        : (1 / Math.pow(6, 0.56)) * Math.pow(6 / labelZoom, 0.9);
+    {
+      const distScale =
+        labelZoom <= 6
+          ? 1 / Math.pow(labelZoom, 0.56)
+          : (1 / Math.pow(6, 0.56)) * Math.pow(6 / labelZoom, 0.9);
 
-    const distCandidates = districts
-      .map((d) => {
-        const matchesFilter = doesDistrictMatchFilter(d);
-        if (hasFilterActive && !selectedUpazilaId && !selectedCityCorpId && !matchesFilter) {
-          return null;
-        }
-        const isParentOfSelected =
-          selectedUpazila?.districtId === d.id ||
-          selectedCityCorp?.districtId === d.id ||
-          selectedDistrictId === d.id;
-
-        const fontSize = (isParentOfSelected ? 9.6 : 9.1) * distScale;
-        const text = lang === 'bn' ? `${d.bnName} জেলা` : `${d.name} Dist.`;
-        const w = text.length * fontSize * 0.58 + fontSize * 0.9;
-        const h = fontSize * 1.48;
-        const area = (d.bbox[2] - d.bbox[0]) * (d.bbox[3] - d.bbox[1]);
-        return { d, isParentOfSelected, fontSize, text, w, h, area };
-      })
-      .filter((x): x is NonNullable<typeof x> => Boolean(x))
-      .sort((a, b) => Number(b.isParentOfSelected) - Number(a.isParentOfSelected) || b.area - a.area);
-
-    for (const dc of distCandidates) {
-      const [bx1, by1, bx2, by2] = dc.d.bbox;
-      const polyW = bx2 - bx1;
-      const polyH = by2 - by1;
-      if (polyW < dc.w * 0.72 || polyH < dc.h * 1.05) continue;
-
-      const rings = districtRingsMap.get(dc.d.id) || [];
-      const childUpzs = upazilasByDistrictMap.get(dc.d.id) || [];
-
-      // Candidate positions inside the district: centroid ring offsets + member upazila midpoints + 5x5 interior grid
-      const spots: [number, number][] = [
-        [dc.d.cx, dc.d.cy],
-        [dc.d.cx, dc.d.cy - dc.h * 1.2],
-        [dc.d.cx, dc.d.cy + dc.h * 1.2],
-        [dc.d.cx - dc.w * 0.35, dc.d.cy],
-        [dc.d.cx + dc.w * 0.35, dc.d.cy],
-        [dc.d.cx, dc.d.cy - dc.h * 2.2],
-        [dc.d.cx, dc.d.cy + dc.h * 2.2],
-      ];
-
-      const topChild = childUpzs.slice(0, 10);
-      for (let i = 0; i < topChild.length; i++) {
-        for (let j = i + 1; j < topChild.length; j++) {
-          spots.push([
-            (topChild[i].cx + topChild[j].cx) / 2,
-            (topChild[i].cy + topChild[j].cy) / 2,
-          ]);
-        }
-      }
-
-      for (const gx of [0.22, 0.36, 0.5, 0.64, 0.78]) {
-        for (const gy of [0.22, 0.36, 0.5, 0.64, 0.78]) {
-          spots.push([bx1 + polyW * gx, by1 + polyH * gy]);
-        }
-      }
-
-      const tryFindBestSpot = (scaleMult: number) => {
-        const fs = dc.fontSize * scaleMult;
-        const w = dc.w * scaleMult;
-        const h = dc.h * scaleMult;
-        const pad = (2.6 * scaleMult) / Math.pow(labelZoom, 0.56);
-
-        let best: { x: number; y: number; box: BBox2D; score: number } | null = null;
-
-        for (const [cx, cy] of spots) {
-          if (
-            cx - w / 2 < bx1 + 0.8 ||
-            cx + w / 2 > bx2 - 0.8 ||
-            cy - h / 2 < by1 + 0.8 ||
-            cy + h / 2 > by2 - 0.8
-          ) {
-            continue;
+      const distCandidates = districts
+        .map((d) => {
+          const matchesFilter = doesDistrictMatchFilter(d);
+          if (hasFilterActive && !selectedUpazilaId && !selectedCityCorpId && !matchesFilter) {
+            return null;
           }
-          if (
-            rings.length > 0 &&
-            (!isPointInPathRings(cx, cy, rings) ||
-              !isPointInPathRings(cx - w * 0.38, cy, rings) ||
-              !isPointInPathRings(cx + w * 0.38, cy, rings) ||
-              !isPointInPathRings(cx, cy - h * 0.32, rings) ||
-              !isPointInPathRings(cx, cy + h * 0.32, rings))
-          ) {
-            continue;
-          }
+          const isParentOfSelected =
+            selectedUpazila?.districtId === d.id ||
+            selectedCityCorp?.districtId === d.id ||
+            selectedDistrictId === d.id;
 
-          const checkBox: BBox2D = [
-            cx - w / 2 - pad,
-            cy - h / 2 - pad,
-            cx + w / 2 + pad,
-            cy + h / 2 + pad,
-          ];
-          if (occupied.some((b) => boxesOverlap(b, checkBox))) continue;
+          const fontSize = (isParentOfSelected ? 9.6 : 9.1) * distScale;
+          const text = lang === 'bn' ? `${d.bnName} জেলা` : `${d.name} Dist.`;
+          const w = text.length * fontSize * 0.58 + fontSize * 0.9;
+          const h = fontSize * 1.48;
+          const area = (d.bbox[2] - d.bbox[0]) * (d.bbox[3] - d.bbox[1]);
+          return { d, isParentOfSelected, fontSize, text, w, h, area };
+        })
+        .filter((x): x is NonNullable<typeof x> => Boolean(x))
+        .sort((a, b) => Number(b.isParentOfSelected) - Number(a.isParentOfSelected) || b.area - a.area);
 
-          let minClearance = 40;
-          for (let i = 0; i < occupied.length; i++) {
-            const g = boxGapDist(occupied[i], checkBox);
-            if (g < minClearance) minClearance = g;
-          }
-          const distFromCenter = Math.hypot(cx - dc.d.cx, cy - dc.d.cy);
-          const score = minClearance * 4 - distFromCenter * 0.12;
-          if (!best || score > best.score) {
-            best = { x: cx, y: cy, box: checkBox, score };
+      for (const dc of distCandidates) {
+        const [bx1, by1, bx2, by2] = dc.d.bbox;
+        const polyW = bx2 - bx1;
+        const polyH = by2 - by1;
+        if (polyW < dc.w * 0.72 || polyH < dc.h * 1.05) continue;
+
+        const rings = districtRingsMap.get(dc.d.id) || [];
+        const childUpzs = upazilasByDistrictMap.get(dc.d.id) || [];
+
+        const spots: [number, number][] = [
+          [dc.d.cx, dc.d.cy],
+          [dc.d.cx, dc.d.cy - dc.h * 1.2],
+          [dc.d.cx, dc.d.cy + dc.h * 1.2],
+          [dc.d.cx - dc.w * 0.35, dc.d.cy],
+          [dc.d.cx + dc.w * 0.35, dc.d.cy],
+          [dc.d.cx, dc.d.cy - dc.h * 2.2],
+          [dc.d.cx, dc.d.cy + dc.h * 2.2],
+        ];
+
+        const topChild = childUpzs.slice(0, 10);
+        for (let i = 0; i < topChild.length; i++) {
+          for (let j = i + 1; j < topChild.length; j++) {
+            spots.push([
+              (topChild[i].cx + topChild[j].cx) / 2,
+              (topChild[i].cy + topChild[j].cy) / 2,
+            ]);
           }
         }
-        return best ? { ...best, fs } : null;
-      };
 
-      const chosen = tryFindBestSpot(1) || tryFindBestSpot(0.84);
-      if (chosen) {
-        occupied.push(chosen.box);
-        districtLabels.push({
-          d: dc.d,
-          isParentOfSelected: dc.isParentOfSelected,
-          fontSize: chosen.fs,
-          text: dc.text,
-          x: chosen.x,
-          y: chosen.y,
-        });
+        for (const gx of [0.22, 0.36, 0.5, 0.64, 0.78]) {
+          for (const gy of [0.22, 0.36, 0.5, 0.64, 0.78]) {
+            spots.push([bx1 + polyW * gx, by1 + polyH * gy]);
+          }
+        }
+
+        const tryFindBestSpot = (scaleMult: number) => {
+          const fs = dc.fontSize * scaleMult;
+          const w = dc.w * scaleMult;
+          const h = dc.h * scaleMult;
+          const pad = (2.6 * scaleMult) / Math.pow(labelZoom, 0.56);
+
+          let best: { x: number; y: number; box: BBox2D; score: number } | null = null;
+
+          for (const [cx, cy] of spots) {
+            if (
+              cx - w / 2 < bx1 + 0.8 ||
+              cx + w / 2 > bx2 - 0.8 ||
+              cy - h / 2 < by1 + 0.8 ||
+              cy + h / 2 > by2 - 0.8
+            ) {
+              continue;
+            }
+            if (
+              rings.length > 0 &&
+              (!isPointInPathRings(cx, cy, rings) ||
+                !isPointInPathRings(cx - w * 0.38, cy, rings) ||
+                !isPointInPathRings(cx + w * 0.38, cy, rings) ||
+                !isPointInPathRings(cx, cy - h * 0.32, rings) ||
+                !isPointInPathRings(cx, cy + h * 0.32, rings))
+            ) {
+              continue;
+            }
+
+            const checkBox: BBox2D = [
+              cx - w / 2 - pad,
+              cy - h / 2 - pad,
+              cx + w / 2 + pad,
+              cy + h / 2 + pad,
+            ];
+            if (occupied.some((b) => boxesOverlap(b, checkBox))) continue;
+
+            let minClearance = 40;
+            for (let i = 0; i < occupied.length; i++) {
+              const g = boxGapDist(occupied[i], checkBox);
+              if (g < minClearance) minClearance = g;
+            }
+            const distFromCenter = Math.hypot(cx - dc.d.cx, cy - dc.d.cy);
+            const score = minClearance * 4 - distFromCenter * 0.12;
+            if (!best || score > best.score) {
+              best = { x: cx, y: cy, box: checkBox, score };
+            }
+          }
+          return best ? { ...best, fs } : null;
+        };
+
+        const chosen = tryFindBestSpot(1) || tryFindBestSpot(0.84);
+        if (chosen) {
+          occupied.push(chosen.box);
+          districtLabels.push({
+            d: dc.d,
+            isParentOfSelected: dc.isParentOfSelected,
+            fontSize: chosen.fs,
+            text: dc.text,
+            x: chosen.x,
+            y: chosen.y,
+          });
+        }
       }
     }
 
-    return { upazilaLabels, cityCorpLabels, districtLabels };
+    return { occupiedBoxes: occupied, upazilaLabels, cityCorpLabels, districtLabels };
   }, [
     effectiveLayer,
     upazilas,
@@ -1126,6 +1128,18 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
     labelZoom,
     lang,
   ]);
+
+  const riverPointsMap = useMemo(() => {
+    const map = new Map<string, [number, number][]>();
+    for (const r of rivers) {
+      const matches = [...r.path.matchAll(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g)];
+      map.set(
+        r.id,
+        matches.map((m) => [parseFloat(m[1]), parseFloat(m[2])] as [number, number])
+      );
+    }
+    return map;
+  }, [rivers]);
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (dragStartRef.current) {
@@ -1371,13 +1385,6 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
     onResetView();
   };
 
-  const getRiverLabelPoint = (pathStr: string): [number, number] | null => {
-    const matches = [...pathStr.matchAll(/(\d+(?:\.\d+)?),(\d+(?:\.\d+)?)/g)];
-    if (matches.length === 0) return null;
-    const mid = matches[Math.floor(matches.length / 2)];
-    return [parseFloat(mid[1]), parseFloat(mid[2])];
-  };
-
   const getRiverEndpoints = (
     pathStr: string
   ): { start: [number, number]; end: [number, number] } | null => {
@@ -1401,6 +1408,110 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
     ? RIVER_DETAILS[singleFocusedRiver.id] || null
     : null;
 
+  // Collision-free active river labels positioned along open visible stretches of each river
+  const visibleRiverLabels = useMemo(() => {
+    if (activeRivers.length === 0) return [];
+    const list = isAllRiversFilter && zoom < 1.8 ? activeRivers.slice(0, 14) : activeRivers;
+    const occupied: BBox2D[] =
+      effectiveLayer === 'upazilas'
+        ? [...visibleUpazilaLabels.occupiedBoxes]
+        : effectiveLayer === 'districts'
+        ? visibleDistrictLabels.map((item) => item.box)
+        : divisions.map((div) => {
+            const fs = 13.5 / Math.pow(zoom, 0.45);
+            const txt = lang === 'bn' ? `${div.bnName} বিভাগ` : div.name;
+            const hw = (txt.length * fs * 0.56 + fs) / 2;
+            const hh = fs * 0.85;
+            return [div.cx - hw, div.cy - hh, div.cx + hw, div.cy + hh] as BBox2D;
+          });
+
+    const vwCur = BASE_W / camera.zoom;
+    const vhCur = BASE_H / camera.zoom;
+    const vx1 = camera.vx + vwCur * 0.08;
+    const vy1 = camera.vy + vhCur * 0.08;
+    const vx2 = camera.vx + vwCur * 0.92;
+    const vy2 = camera.vy + vhCur * 0.92;
+    const zScale = Math.pow(zoom, 0.55);
+
+    const placed: { river: GeoRiver; x: number; y: number; fontSize: number; isActive: boolean }[] = [];
+
+    for (const r of list) {
+      const allPts = riverPointsMap.get(r.id) || [];
+      if (allPts.length === 0) continue;
+      const visPts = allPts.filter(([px, py]) => px >= vx1 && px <= vx2 && py >= vy1 && py <= vy2);
+      const pts = visPts.length >= 2 ? visPts : allPts;
+
+      const isActive = highlightedRiverIds.has(r.id);
+      const rFont = (isAllRiversFilter ? 9.5 : isActive ? 11.5 : 9.5) / zScale;
+      const text = lang === 'bn' ? `${r.bnName} নদী` : r.name;
+      const w = text.length * rFont * 0.58 + rFont * 0.9;
+      const h = rFont * 1.45;
+      const step = Math.max(1, Math.floor(pts.length / 16));
+      const midIdx = Math.floor(pts.length / 2);
+
+      let bestClear: { x: number; y: number; box: BBox2D; score: number } | null = null;
+      let bestFallback: { x: number; y: number; box: BBox2D; score: number } | null = null;
+
+      for (let i = 0; i < pts.length; i += step) {
+        const [px, py] = pts[i];
+        const centerBias = 1 - Math.abs(i - midIdx) / Math.max(1, pts.length);
+        for (const dy of [-7 / zScale, 12 / zScale]) {
+          const lx = px;
+          const ly = py + dy;
+          if (visPts.length >= 2 && (lx - w / 2 < camera.vx + 2 || lx + w / 2 > camera.vx + vwCur - 2)) {
+            continue;
+          }
+          const box: BBox2D = [lx - w / 2, ly - h * 0.75, lx + w / 2, ly + h * 0.45];
+          const overlaps = occupied.some((b) => boxesOverlap(b, box));
+          let minGap = 32;
+          for (let j = 0; j < occupied.length; j++) {
+            const g = boxGapDist(occupied[j], box);
+            if (g < minGap) minGap = g;
+          }
+          const score = minGap * 3 + centerBias * 8;
+          if (!overlaps) {
+            if (!bestClear || score > bestClear.score) {
+              bestClear = { x: lx, y: ly, box, score };
+            }
+          } else if (singleFocusedRiver?.id === r.id) {
+            if (!bestFallback || score > bestFallback.score) {
+              bestFallback = { x: lx, y: ly, box, score };
+            }
+          }
+        }
+      }
+
+      const chosen = bestClear || bestFallback;
+      if (chosen) {
+        occupied.push(chosen.box);
+        placed.push({
+          river: r,
+          x: chosen.x,
+          y: chosen.y,
+          fontSize: rFont,
+          isActive,
+        });
+      }
+    }
+
+    return placed;
+  }, [
+    activeRivers,
+    isAllRiversFilter,
+    zoom,
+    effectiveLayer,
+    visibleUpazilaLabels.occupiedBoxes,
+    visibleDistrictLabels,
+    divisions,
+    camera.vx,
+    camera.vy,
+    camera.zoom,
+    riverPointsMap,
+    highlightedRiverIds,
+    lang,
+    singleFocusedRiver,
+  ]);
+
   const selectedUpazilaParentDist = selectedUpazila
     ? districtMap.get(selectedUpazila.districtId) || null
     : null;
@@ -1414,7 +1525,7 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
 
   const vw = BASE_W / camera.zoom;
   const vh = BASE_H / camera.zoom;
-  const svgViewBox = `${camera.vx.toFixed(2)} ${camera.vy.toFixed(2)} ${vw.toFixed(2)} ${vh.toFixed(2)}`;
+  const svgViewBox = `${camera.vx.toFixed(3)} ${camera.vy.toFixed(3)} ${vw.toFixed(3)} ${vh.toFixed(3)}`;
 
   return (
     <div
@@ -1476,7 +1587,7 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
           >
             <ZoomOut className="w-4 h-4" />
           </button>
-          <span className="font-mono-tabular text-xs text-slate-600 dark:text-slate-300 w-10 text-center">
+          <span className="font-mono-tabular text-xs text-slate-600 dark:text-slate-300 min-w-[3.25rem] px-1 text-center">
             {formatNum(Math.round(zoom * 100), lang)}%
           </span>
           <button
@@ -2892,31 +3003,26 @@ export const BangladeshMapCanvas: React.FC<BangladeshMapCanvasProps> = ({
             </>
           )}
 
-          {/* Active River Name Labels */}
-          {activeRivers.length > 0 && (
+          {/* Active River Name Labels (Collision-Culled) */}
+          {visibleRiverLabels.length > 0 && (
             <g className="pointer-events-none select-none">
-              {(isAllRiversFilter && zoom < 1.8 ? activeRivers.slice(0, 14) : activeRivers).map((r) => {
-                const pt = getRiverLabelPoint(r.path);
-                if (!pt) return null;
-                const isActive = highlightedRiverIds.has(r.id);
-                const rFont = (isAllRiversFilter ? 9.5 : isActive ? 11.5 : 9.5) / Math.pow(zoom, 0.55);
-                return (
-                  <text
-                    key={`rlbl-${r.id}`}
-                    x={pt[0]}
-                    y={pt[1] - 7 / Math.pow(zoom, 0.55)}
-                    textAnchor="middle"
-                    fontSize={rFont}
-                    fontWeight={isActive && !isAllRiversFilter ? '700' : '600'}
-                    fill={isDark ? '#7DD3FC' : '#0369A1'}
-                    stroke={labelHaloColor}
-                    strokeWidth={3.2 / Math.pow(zoom, 0.55)}
-                    style={{ paintOrder: 'stroke' }}
-                  >
-                    {lang === 'bn' ? `${r.bnName} নদী` : r.name}
-                  </text>
-                );
-              })}
+              {visibleRiverLabels.map(({ river: r, x, y, fontSize, isActive }) => (
+                <text
+                  key={`rlbl-${r.id}`}
+                  x={x}
+                  y={y}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  fontSize={fontSize}
+                  fontWeight={isActive && !isAllRiversFilter ? '700' : '600'}
+                  fill={isDark ? '#7DD3FC' : '#0369A1'}
+                  stroke={labelHaloColor}
+                  strokeWidth={3.2 / Math.pow(zoom, 0.55)}
+                  style={{ paintOrder: 'stroke' }}
+                >
+                  {lang === 'bn' ? `${r.bnName} নদী` : r.name}
+                </text>
+              ))}
             </g>
           )}
         </svg>

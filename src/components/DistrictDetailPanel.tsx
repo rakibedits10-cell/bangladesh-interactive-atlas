@@ -20,6 +20,7 @@ import {
 } from '../data/bdDistrictDetails';
 import { RIVER_DETAILS } from '../data/bdRiverDetails';
 import { getUpazilaDetail } from '../data/bdUpazilaDetails';
+import { UPAZILA_SOURCED_FACTS } from '../data/bdUpazilaFacts';
 import {
   getCityCorpDetail,
   TOTAL_BD_CITY_CORPORATIONS,
@@ -57,6 +58,8 @@ interface DistrictDetailPanelProps {
   onInspectRiver: (riverId: string | null) => void;
   onClearFilters: () => void;
 }
+
+const LOCAL_MAX_ZOOM = 8;
 
 export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
   districts,
@@ -326,7 +329,7 @@ export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
   }, [baseLocalBox]);
 
   const clampLocalCam = (z: number, vx: number, vy: number, box: LocalBox) => {
-    const cz = Math.max(1, Math.min(6, Number(z.toFixed(3))));
+    const cz = Math.max(1, Math.min(LOCAL_MAX_ZOOM, Number(z.toFixed(3))));
     if (cz <= 1.01) {
       return { zoom: 1, vx: box.x, vy: box.y };
     }
@@ -364,7 +367,7 @@ export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
       else if (e.deltaMode === 2) dy *= 240;
       const clampedDy = Math.max(-75, Math.min(75, dy));
       const factor = Math.exp(-clampedDy * 0.0046);
-      const nextZ = Math.max(1, Math.min(6, Number((cur.zoom * factor).toFixed(3))));
+      const nextZ = Math.max(1, Math.min(LOCAL_MAX_ZOOM, Number((cur.zoom * factor).toFixed(3))));
       if (nextZ <= 1.01) {
         setLocalCam({ zoom: 1, vx: box.x, vy: box.y });
         return;
@@ -412,7 +415,7 @@ export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
   const zoomLocalCenter = (factor: number) => {
     const box = baseLocalBox;
     const cur = localCamRef.current;
-    const nextZ = Math.max(1, Math.min(6, Number((cur.zoom * factor).toFixed(3))));
+    const nextZ = Math.max(1, Math.min(LOCAL_MAX_ZOOM, Number((cur.zoom * factor).toFixed(3))));
     if (nextZ <= 1.01) {
       setLocalCam({ zoom: 1, vx: box.x, vy: box.y });
       return;
@@ -525,7 +528,7 @@ export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
         );
         const mx = (e.touches[0].clientX + e.touches[1].clientX) / 2;
         const my = (e.touches[0].clientY + e.touches[1].clientY) / 2;
-        const nz = Math.max(1, Math.min(6, Number((ts.sz * (dist / ts.dist)).toFixed(3))));
+        const nz = Math.max(1, Math.min(LOCAL_MAX_ZOOM, Number((ts.sz * (dist / ts.dist)).toFixed(3))));
         if (nz <= 1.01) {
           setLocalCam({ zoom: 1, vx: box.x, vy: box.y });
           return;
@@ -910,7 +913,7 @@ export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
                 <button
                   type="button"
                   onClick={() => zoomLocalCenter(1.45)}
-                  disabled={localZoom >= 6}
+                  disabled={localZoom >= LOCAL_MAX_ZOOM}
                   aria-label={lang === 'bn' ? 'জুম বাড়ান' : 'Zoom in'}
                   className="w-7 h-7 flex items-center justify-center rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 disabled:opacity-40"
                 >
@@ -1335,6 +1338,7 @@ export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
               ))}
             </ul>
           </div>
+
         </aside>
       );
     }
@@ -1466,7 +1470,7 @@ export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
                 <button
                   type="button"
                   onClick={() => zoomLocalCenter(1.45)}
-                  disabled={localZoom >= 6}
+                  disabled={localZoom >= LOCAL_MAX_ZOOM}
                   aria-label={lang === 'bn' ? 'জুম বাড়ান' : 'Zoom in'}
                   className="w-7 h-7 flex items-center justify-center rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 disabled:opacity-40"
                 >
@@ -1658,6 +1662,7 @@ export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
                     );
                   });
                 })()}
+
               </svg>
             </div>
           </div>
@@ -1713,6 +1718,108 @@ export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
               </div>
             </div>
           </div>
+
+          {/* BBS Census 2022 & Civic Profile */}
+          {(() => {
+            const facts = UPAZILA_SOURCED_FACTS[selectedUpazila.id];
+            if (!facts) return null;
+            return (
+              <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/35 p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-xs font-semibold text-emerald-800 dark:text-emerald-400">
+                    {lang === 'bn'
+                      ? 'আদমশুমারি ২০২২ ও নাগরিক তথ্য'
+                      : 'BBS Census 2022 & Civic Profile'}
+                  </h3>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono-tabular">
+                    {lang === 'bn'
+                      ? `${formatNum(facts.uc, lang)} ইউনিয়ন`
+                      : `${facts.uc} Unions`}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+                  {facts.hh && (
+                    <div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {lang === 'bn' ? 'মোট খানা (পরিবার)' : 'Households'}
+                      </div>
+                      <div className="font-mono-tabular font-semibold text-slate-800 dark:text-slate-200">
+                        {formatNum(facts.hh, lang)}
+                      </div>
+                    </div>
+                  )}
+                  {facts.male && facts.female && (
+                    <div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {lang === 'bn' ? 'পুরুষ / মহিলা' : 'Male / Female'}
+                      </div>
+                      <div className="font-mono-tabular font-semibold text-slate-800 dark:text-slate-200">
+                        {formatNum(facts.male, lang)} / {formatNum(facts.female, lang)}
+                      </div>
+                    </div>
+                  )}
+                  {facts.ed && (
+                    <div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {lang === 'bn' ? 'শিক্ষাপ্রতিষ্ঠান (BANBEIS)' : 'Schools & Colleges'}
+                      </div>
+                      <div className="font-mono-tabular font-semibold text-slate-800 dark:text-slate-200">
+                        {formatNum(facts.ed, lang)}
+                      </div>
+                    </div>
+                  )}
+                  {facts.hf && (
+                    <div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {lang === 'bn' ? 'স্বাস্থ্যসেবা কেন্দ্র (DGHS)' : 'Health Facilities'}
+                      </div>
+                      <div className="font-mono-tabular font-semibold text-slate-800 dark:text-slate-200">
+                        {formatNum(facts.hf, lang)}
+                      </div>
+                    </div>
+                  )}
+                  {facts.pr && facts.pr.length > 0 && (
+                    <div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {lang === 'bn' ? 'পৌরসভা' : 'Municipality'}
+                      </div>
+                      <div className="font-semibold text-slate-800 dark:text-slate-200 truncate">
+                        {facts.pr
+                          .map((p) =>
+                            lang === 'bn' ? `${p.bn} (${p.cls})` : `${p.n} (Class ${p.cls})`
+                          )
+                          .join(', ')}
+                      </div>
+                    </div>
+                  )}
+                  {facts.po && facts.po.length > 0 && (
+                    <div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {lang === 'bn' ? 'প্রধান পোস্ট কোড' : 'Postal Code'}
+                      </div>
+                      <div className="font-mono-tabular font-semibold text-slate-800 dark:text-slate-200 truncate">
+                        {lang === 'bn'
+                          ? `${facts.po[0].n} (${toBnDigits(facts.po[0].c)})`
+                          : `${facts.po[0].n} (${facts.po[0].c})`}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {facts.col && facts.col.length > 0 && (
+                  <div className="pt-2 border-t border-slate-200/80 dark:border-slate-700/60 text-xs">
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {lang === 'bn' ? 'উল্লেখযোগ্য শিক্ষাপ্রতিষ্ঠান: ' : 'Notable Institutions: '}
+                    </span>
+                    <span className="text-slate-700 dark:text-slate-300">
+                      {facts.col.slice(0, 2).join(' · ')}
+                    </span>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {/* Summary, Specialties, History & Connectivity */}
           <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
@@ -1884,6 +1991,7 @@ export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
               ))}
             </ul>
           </div>
+
         </aside>
       );
     }
@@ -1984,7 +2092,7 @@ export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
               <button
                 type="button"
                 onClick={() => zoomLocalCenter(1.45)}
-                disabled={localZoom >= 6}
+                disabled={localZoom >= LOCAL_MAX_ZOOM}
                 aria-label={lang === 'bn' ? 'জুম বাড়ান' : 'Zoom in'}
                 className="w-7 h-7 flex items-center justify-center rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 disabled:opacity-40"
               >
@@ -2353,16 +2461,18 @@ export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
               ? `উপজেলাসমূহ (${formatNum(districtUpazilas.length, lang)})`
               : `Upazilas (${districtUpazilas.length})`}
           </h3>
-          <div className="grid grid-cols-2 gap-1.5 max-h-52 overflow-y-auto pr-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-60 overflow-y-auto pr-1">
             {districtUpazilas.map((u) => (
               <button
                 key={u.id}
                 type="button"
                 onClick={() => onSelectUpazila(u.id)}
-                className="flex items-center gap-2 px-2.5 py-1.5 rounded-md bg-slate-50/70 dark:bg-slate-800/45 hover:bg-emerald-50/70 dark:hover:bg-emerald-950/45 border border-slate-200 dark:border-slate-800 hover:border-emerald-400/80 dark:hover:border-emerald-700 text-xs font-medium text-slate-800 dark:text-slate-200 text-left transition-colors truncate"
+                className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-slate-50/70 dark:bg-slate-800/45 hover:bg-emerald-50/70 dark:hover:bg-emerald-950/45 border border-slate-200 dark:border-slate-800 hover:border-emerald-400/80 dark:hover:border-emerald-700 text-xs font-medium text-slate-800 dark:text-slate-200 text-left transition-colors"
               >
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400 shrink-0" />
-                <span className="truncate">{lang === 'bn' ? u.bnName : u.name}</span>
+                <span className="flex items-center gap-2 min-w-0 truncate">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400 shrink-0" />
+                  <span className="truncate">{lang === 'bn' ? u.bnName : u.name}</span>
+                </span>
               </button>
             ))}
           </div>
@@ -2613,7 +2723,7 @@ export const DistrictDetailPanel: React.FC<DistrictDetailPanelProps> = ({
                 <button
                   type="button"
                   onClick={() => zoomLocalCenter(1.45)}
-                  disabled={localZoom >= 6}
+                  disabled={localZoom >= LOCAL_MAX_ZOOM}
                   aria-label={lang === 'bn' ? 'জুম বাড়ান' : 'Zoom in'}
                   className="w-7 h-7 flex items-center justify-center rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 disabled:opacity-40"
                 >

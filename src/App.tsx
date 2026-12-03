@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown, Filter, HelpCircle, Moon, Search, Sun, Waves, X } from 'lucide-react';
 import rawGeoData from './data/bdMapGeo.json';
 import rawUpazilaGeoData from './data/bdUpazilasGeo.json';
@@ -90,6 +90,10 @@ export default function App() {
 
   const districtById = useMemo(
     () => new Map(mapGeoData.districts.map((d) => [d.id, d])),
+    []
+  );
+  const upazilaById = useMemo(
+    () => new Map(upazilaGeoData.upazilas.map((u) => [u.id, u])),
     []
   );
   const cityCorpById = useMemo(
@@ -194,7 +198,7 @@ export default function App() {
           district: districtById.get(u.districtId),
         });
       }
-      if (results.length >= 18) break;
+      if (results.length >= 16) break;
     }
 
     return results;
@@ -1162,13 +1166,13 @@ export default function App() {
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
           <span>
             {lang === 'bn'
-              ? `বাংলাদেশ ইন্টারেক্টিভ মানচিত্র · ৮টি বিভাগ, ৬৪টি জেলা, ${formatNum(upazilaGeoData.upazilas.length, lang)}টি উপজেলা ও ৩০টি প্রধান নদ-নদী`
+              ? `বাংলাদেশ ইন্টারেক্টিভ মানচিত্র · ৮ বিভাগ, ৬৪ জেলা, ${formatNum(upazilaGeoData.upazilas.length, lang)} উপজেলা ও ৩০টি প্রধান নদ-নদী`
               : `Bangladesh Interactive Atlas · 8 Divisions, 64 Districts, ${upazilaGeoData.upazilas.length} Upazilas & 30 Major Rivers`}
           </span>
           <span>
             {lang === 'bn'
-              ? 'ভৌগোলিক সীমানা: geoBoundaries (BBS / OCHA)'
-              : 'Boundary data: geoBoundaries (BBS / OCHA)'}
+              ? 'সূত্র: BBS আদমশুমারি ও GIS ২০২২, জাতীয় তথ্য বাতায়ন ও geoBoundaries'
+              : 'Sources: BBS Census & GIS 2022, National Portal & geoBoundaries'}
           </span>
         </div>
       </footer>
@@ -1220,7 +1224,7 @@ export default function App() {
                   </div>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                     {lang === 'bn'
-                      ? `মানচিত্রে জুম (+)/স্ক্রল করলে পর্যায়ক্রমে ৮টি বিভাগ, ৬৪টি জেলা, ${formatNum(upazilaGeoData.upazilas.length, lang)}টি উপজেলা ও স্বতন্ত্র বেগুনি-নীল রঙে সিটি কর্পোরেশন এলাকা দেখা যাবে।`
+                      ? `মানচিত্রে জুম (+)/স্ক্রল করলে পর্যায়ক্রমে ৮টি বিভাগ, ৬৪টি জেলা এবং ${formatNum(upazilaGeoData.upazilas.length, lang)}টি উপজেলা দেখা যাবে; সিটি কর্পোরেশন এলাকা আলাদা বেগুনি-নীল রঙে চিহ্নিত।`
                       : `Zoom in or scroll to reveal 8 Divisions, 64 Districts, ${upazilaGeoData.upazilas.length} Upazilas, and distinctly shaded City Corporations.`}
                   </p>
                 </div>
